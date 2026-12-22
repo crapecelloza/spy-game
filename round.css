@@ -1,0 +1,161 @@
+/* Private screens, discussion and final tally. */
+.rg {
+  --rg-panel:var(--panel,#151920);
+  --rg-line:var(--border,#2c3039);
+  --rg-fade:color-mix(in srgb,var(--accent) 10%,transparent);
+  --rg-tint:color-mix(in srgb,var(--accent) 42%,var(--rg-line));
+  width:min(100%,520px);
+  margin:clamp(16px,4.2vh,52px) auto 34px;
+  overflow-wrap:anywhere;
+  min-width:0;
+  color:var(--text);
+  font-size:16px;
+  line-height:1.5;
+}
+.rg h1,.rg h2,.rg p {margin:0;text-wrap:pretty}
+.rg h1,.rg h2 {text-transform:none;color:var(--text);font-family:inherit;font-weight:700;letter-spacing:-.045em;line-height:1.19}
+.rg h1 {font-size:clamp(1.7rem,5vw,2.4rem)}
+.rg h2 {font-size:clamp(1.25rem,4vw,1.55rem)}
+.rg p {font-size:15px;line-height:1.5;color:var(--muted)}
+.rg p b {color:var(--text)}
+.rg .rg-title {display:grid;justify-items:center;gap:7px;min-width:0;margin:20px auto;text-align:center}
+.rg .rg-title>* {min-width:0;max-width:100%}
+.rg .rg-meter {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:700;color:var(--muted)}
+.rg .rg-meter b {font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.rg .rg-track {height:4px;width:100%;margin-top:10px;border-radius:4px;background:var(--rg-line);overflow:hidden}
+.rg .rg-track i {display:block;height:100%;background:var(--accent);border-radius:4px}
+.rg .rg-card,.rg .rg-panel {
+  border-radius:20px;
+  background:var(--rg-panel);
+  border:1px solid var(--rg-line);
+  padding:clamp(18px,4.8vw,30px);
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  justify-content:center;
+  gap:15px;
+  text-align:center;
+  min-width:0;
+}
+.rg .rg-covered {
+  align-items:center;
+  padding:clamp(24px,6vh,50px) 25px;
+  background:radial-gradient(ellipse at 50% 32%,var(--rg-fade),transparent 65%),var(--rg-panel);
+}
+.rg .rg-covered p {max-width:280px}
+.rg .rg-radar {
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:116px;
+  height:116px;
+  margin:0 auto 6px;
+  color:var(--accent);
+  border:1px dashed var(--rg-tint);
+  border-radius:50%;
+}
+.rg .rg-radar::before,.rg .rg-radar::after {
+  content:"";
+  width:7px;
+  height:7px;
+  position:absolute;
+  background:currentColor;
+  border-radius:50%;
+  box-shadow:0 0 0 6px var(--rg-fade);
+  top:20px;
+  left:99px;
+}
+.rg .rg-radar::after {top:81px;left:4px;background:var(--rg-tint);box-shadow:none}
+.rg .rg-radar i {display:grid;place-items:center;width:78px;height:78px;border:1px solid var(--rg-tint);border-radius:50%;background:var(--rg-fade)}
+.rg .rg-open {border-color:var(--rg-tint);gap:13px}
+.rg .rg-role-icon {display:flex;justify-content:center;color:var(--accent)}
+.rg .rg-overline {font-size:12px;line-height:1.45;letter-spacing:.085em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.rg .rg-word {font-size:clamp(1.7rem,6.6vw,2.6rem);color:var(--accent);line-height:1.17}
+.rg .rg-enemy {border-color:color-mix(in srgb,#ff786e 44%,var(--rg-line))}
+.rg .rg-enemy .rg-role-icon,.rg .rg-enemy .rg-word,.rg .rg-score .rg-mark {color:var(--red,#ff867c)}
+.rg .rg-category {color:var(--muted);font-size:14px;margin-top:-5px}
+.rg .rg-definition,.rg .rg-check-confirm {
+  background:color-mix(in srgb,var(--text) 4%,transparent);
+  border-radius:13px;
+  padding:14px 16px;
+  text-align:left;
+  color:var(--text);
+  font-size:15px;
+  line-height:1.55;
+}
+.rg .rg-definition small,.rg .rg-check-confirm small {display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.rg .rg-check-confirm {text-align:center;background:var(--rg-fade)}
+.rg .rg-investigate {text-align:left;border-top:1px solid var(--rg-line);padding-top:12px}
+.rg .rg-investigate label {display:block;font-size:14px;font-weight:bold;margin-bottom:8px}
+.rg .rg-investigate>div {display:flex;gap:8px}
+.rg .rg-investigate select,.rg #guess-word {min-width:0;max-width:100%;flex:1;background:var(--bg,#0e1117);border:1px solid var(--rg-line);border-radius:12px;padding:12px;color:var(--text);font:inherit;font-size:16px}
+.rg .rg-investigate button {min-width:0;font-size:14px;padding:10px 12px}
+.rg .rg-actions {display:flex;flex-direction:column;justify-content:stretch;gap:10px;margin-top:16px}
+.rg button.primary,.rg button.secondary,.rg button.ghost {
+  min-height:46px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  font-size:15px;
+  font-weight:700;
+  line-height:1.3;
+}
+.rg button.primary {min-height:54px}
+.rg button.ghost {font-size:14px;color:var(--muted);border:0;background:transparent}
+.rg button.ghost:hover {color:var(--text)}
+.rg button:disabled {opacity:.45}
+.rg button svg {flex:none}
+.rg .rg-inline {display:flex;gap:10px;justify-content:stretch;align-items:stretch}
+.rg .rg-inline>button {flex:1;min-width:0;padding:12px 8px;white-space:normal}
+.rg .rg-dial {
+  margin:2px auto 5px;
+  width:clamp(175px,44vw,232px);
+  aspect-ratio:1;
+  background:conic-gradient(var(--accent) var(--remaining),var(--rg-line) var(--remaining));
+  border-radius:50%;
+  padding:7px;
+}
+.rg .rg-dial-face {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:inherit;background:var(--rg-panel);width:100%;height:100%}
+.rg .rg-dial-face strong {font-variant-numeric:tabular-nums;font-weight:700;font-size:clamp(2rem,10vw,3rem);line-height:1.1;letter-spacing:-.045em}
+.rg .rg-dial-face span {font-weight:700;color:var(--muted);font-size:13px}
+.rg .rg-ended .rg-dial-face span {color:var(--accent)}
+.rg .rg-options {display:grid;gap:8px}
+.rg .rg-option {
+  width:100%;min-width:0;min-height:55px;display:grid;grid-template-columns:34px minmax(0,1fr) 22px;
+  align-items:center;gap:13px;background:var(--rg-panel);border:1px solid var(--rg-line);border-radius:14px;
+  padding:11px 15px;color:var(--text);font-weight:700;text-align:left;font-size:16px;line-height:1.35;
+}
+.rg .rg-option[aria-pressed=true] {border-color:var(--accent);background:var(--rg-fade)}
+.rg .rg-avatar {display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--rg-fade);color:var(--accent);font-size:15px;font-weight:700;text-transform:uppercase;overflow:hidden}
+.rg .rg-option i {display:grid;place-items:center;width:21px;height:21px;border:1.5px solid var(--muted);border-radius:6px;color:transparent}
+.rg .rg-option[aria-pressed=true] i {background:var(--accent);border-color:var(--accent);color:#182009}
+.rg .rg-submit {padding:12px 0 max(12px,env(safe-area-inset-bottom));background:var(--bg,#0c0e12);border-top:1px solid var(--rg-line);position:sticky;bottom:0;z-index:2}
+.rg .rg-count {color:var(--muted);font-size:14px;text-align:center}
+.rg .rg-tied {display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+.rg .rg-tied span {padding:6px 12px;border-radius:10px;background:var(--rg-fade);color:var(--accent);max-width:100%}
+.rg .rg-win {color:var(--accent)}
+.rg .rg-scoreboard {display:grid;gap:0;min-width:0;text-align:left}
+.rg .rg-score {display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--rg-line);font-size:15px}
+.rg .rg-score:last-child {padding-bottom:0}
+.rg .rg-score small {display:block;color:var(--muted);font-size:13px}
+.rg .rg-name {min-width:0;flex:1}
+.rg .rg-score-votes {text-align:right;color:var(--muted);font-size:13px}
+.rg .rg-point {color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+.rg .rg-point:empty {display:none}
+@media (max-width:390px) {
+  .rg .rg-inline>button {font-size:14px;padding:11px 5px;gap:5px}
+  .rg .rg-inline>button svg {display:none}
+  .rg .rg-investigate>div {flex-direction:column}
+  .rg .rg-score {font-size:14px;gap:7px}
+  .rg .rg-score .rg-avatar {display:none}
+}
+@media (prefers-reduced-motion:no-preference) {
+ .rg .rg-card,.rg .rg-panel {animation:rg-enter .2s ease-out}
+ .rg .rg-open {animation:rg-reveal .23s ease-out}
+ .rg .rg-radar::before {animation:rg-beacon 2.4s ease-in-out infinite}
+ .rg .rg-option {transition:border-color .15s,background .15s}
+ @keyframes rg-enter {from{opacity:.5;transform:translateY(4px)}}
+ @keyframes rg-reveal {from{opacity:.4;transform:perspective(750px) rotateY(-12deg)}}
+ @keyframes rg-beacon {50%{box-shadow:0 0 0 11px transparent}}
+}
