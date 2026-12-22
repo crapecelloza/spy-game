@@ -211,3 +211,22 @@
  @keyframes unseal{from{opacity:.08;transform:perspective(850px) rotateY(-26deg) translateY(6px) scale(.97)}to{opacity:1;transform:none}}
  @keyframes word-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 }
+
+/* Additional private information only exists while the card is open. */
+.rg .rg-agent small,.rg .rg-taboo small{color:#ffab9d}
+.rg .rg-target-name{font-size:20px;line-height:1.2}
+.rg .rg-mission small{color:var(--accent)}
+.rg .rg-mission{background:var(--rg-fade)}
+.rg .rg-taboo>div{display:flex;gap:6px;flex-wrap:wrap}
+.rg .rg-taboo b{display:block;border:1px solid #783e3c;color:#ffb1a6;background:#361f23;padding:4px 9px;border-radius:8px;font-size:14px;max-width:100%}
+.rg .rg-tasks{background:#ffffff08;padding:0 14px;border-radius:12px;text-align:left}
+.rg .rg-tasks summary{padding:14px 0;color:var(--accent)}
+.rg .rg-tasks p{border-top:1px solid var(--rg-line);padding:10px 0}
+.rg .rg-note{font-size:14px;color:#d4d8df;text-align:left}
+.rg .rg-open:has(.rg-mission,.rg-taboo,.rg-agent){gap:10px;padding-block:18px}
+.rg .rg-open:has(.rg-mission,.rg-taboo,.rg-agent) .rg-definition{padding:10px 13px}
+.rg .rg-open:has(.rg-mission,.rg-taboo,.rg-agent) .rg-role-icon{height:44px;width:44px}
+.rg .rg-open:has(.rg-mission,.rg-taboo,.rg-agent) .rg-role-icon svg{width:24px}
+@media(max-width:760px){
+ .rg .rg-open+.rg-actions{position:sticky;bottom:max(10px,env(safe-area-inset-bottom));box-shadow:0 15px 0 var(--bg),0 0 12px #0c0e1299;border-radius:16px;z-index:2}
+}
