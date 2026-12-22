@@ -16,6 +16,7 @@ if(!db.extraPacksV1){
  db.groups=db.groups.filter(id=>id!=='g23');
  db.extraPacksV1=true;
 }
+if(!db.horrorPackV1){db.groups=db.groups.filter(id=>id!=='g23');db.horrorPackV1=true;}
 if(!['party','solo'].includes(db.mode))db.mode='party';
 db.players=db.players.filter(x=>typeof x==='string').slice(0,30);
 db.custom=db.custom.filter(g=>g&&typeof g.id==='string'&&typeof g.name==='string'&&Array.isArray(g.words)).map(g=>({...g,words:g.words.filter(w=>typeof w==='string')}));
@@ -40,6 +41,7 @@ function toast(s){toastEl.textContent=s;toastEl.classList.add('show');clearTimeo
 function go(p){phase=p;render();window.scrollTo({top:0,behavior:'instant'})}
 function btn(label,action,cls='secondary',extra=''){return `<button class="${cls}" data-action="${action}" ${extra}>${label}</button>`}
 const safe=escapeHtml;
+function wordExplanation(description){return description?`<div class="word-explanation"><span>Что это значит</span><p>${safe(description)}</p></div>`:'';}
 function setup(){
  if(db.mode==='solo')return soloSetup();
  const sg=selected(),count=poolCount(),n=db.players.length;
@@ -72,7 +74,7 @@ function chooseWord(){
  if(!pp.length)return null;
  if(!available.length){const keys=new Set(pp.flatMap(g=>g.words.map(normal)));db.used=db.used.filter(w=>!keys.has(w));available=pp}
  const g=available[rand(available.length)],word=g.words[rand(g.words.length)];
- db.used.push(normal(word));save();return {group:g.name,word};
+ db.used.push(normal(word));save();return {group:g.name,groupId:g.id,word,description:WordDescriptions.describe(word,g)};
 }
 function begin(){
  clamp(); const players=db.players.map(p=>p.trim());const error=document.querySelector('#setup-error');
@@ -81,13 +83,13 @@ function begin(){
  const secret=chooseWord();if(!secret){toast('Выберите категорию со словами.');return}
  db.players=players;save();
  const ids=players.map((_,i)=>i);
- round={players:[...players],spies:shuffled(ids).slice(0,db.spies),word:secret.word,group:secret.group,hint:db.hint,idx:0,revealed:false,duration:db.minutes*60,remaining:db.minutes*60,deadline:null,starter:rand(players.length),voter:0,votes:[],choices:[],winner:null,reason:'',guess:null};
+ round={players:[...players],spies:shuffled(ids).slice(0,db.spies),word:secret.word,group:secret.group,description:secret.description,hint:db.hint,idx:0,revealed:false,duration:db.minutes*60,remaining:db.minutes*60,deadline:null,starter:rand(players.length),voter:0,votes:[],choices:[],winner:null,reason:'',guess:null};
  go('role')
 }
 function progress(i,n,label){return `<div class="phase-meta"><span>${label}</span><span>${i} / ${n}</span></div><div class="progress"><b style="width:${100*i/n}%"></b></div>`}
 function role(){
  let i=round.idx,n=round.players.length,isSpy=round.spies.includes(i);
- let card=round.revealed?(isSpy?`<div class="secret-card spy"><span class="symbol">🕶️</span><span class="label">Ваша роль</span><div class="secret">ШПИОН</div><p>${round.hint?'Категория: <strong>'+safe(round.group)+'</strong>. ':''}Не выдавайте себя. Угадайте секретное слово.</p></div>`:`<div class="secret-card"><span class="label">Ваше секретное слово</span><div class="secret">${safe(round.word)}</div><p>Категория: ${safe(round.group)}. Задавайте вопросы, не называя слово.</p></div>`):`<div class="secret-card hidden"><span class="symbol">🔒</span><div class="secret">Роль скрыта</div><p>Убедитесь, что никто не смотрит на экран.</p></div>`;
+ let card=round.revealed?(isSpy?`<div class="secret-card spy"><span class="symbol">🕶️</span><span class="label">Ваша роль</span><div class="secret">ШПИОН</div><p>${round.hint?'Категория: <strong>'+safe(round.group)+'</strong>. ':''}Не выдавайте себя. Угадайте секретное слово.</p></div>`:`<div class="secret-card"><span class="label">Ваше секретное слово</span><div class="secret">${safe(round.word)}</div>${wordExplanation(round.description)}<p>Категория: ${safe(round.group)}. Задавайте вопросы, не называя слово.</p></div>`):`<div class="secret-card hidden"><span class="symbol">🔒</span><div class="secret">Роль скрыта</div><p>Убедитесь, что никто не смотрит на экран.</p></div>`;
  return `<section class="round-view">${progress(i+1,n,'Раздача ролей')}<div class="center" style="margin-top:24px"><p>Передайте телефон</p><h1>${safe(round.players[i])}</h1></div>${card}${btn(round.revealed?(i===n-1?'Скрыть и начать раунд':'Скрыть и передать'):'Показать мою роль',round.revealed?'next-role':'reveal-role','primary role-button')}<p class="hint center">${round.revealed?'Запомните роль и обязательно скройте её.':'Только текущий игрок должен видеть свою роль.'}</p><div class="row-buttons">${btn('Завершить игру','abort','ghost')}</div></section>`
 }
 function left(){if(!round)return 0;return round.deadline===null?round.remaining:Math.max(0,Math.ceil((round.deadline-Date.now())/1000))}
@@ -110,7 +112,7 @@ function tally(){
 function guessView(){return `<section class="round-view"><div class="center"><h1>Последний шанс</h1><p style="margin-top:9px">Шпион, назовите секретное слово. Попытка одна.</p></div><form id="guess-form" class="panel" style="margin-top:23px"><div class="field" style="margin-top:0"><label for="guess-word">Ваш вариант</label><input id="guess-word" required maxlength="200" placeholder="Секретное слово или фраза" autocomplete="off"></div><button type="submit" class="primary full">Проверить ответ</button><p class="hint">Если ответ отличается только регистром или буквой ё, он будет принят.</p></form><div class="row-buttons">${btn('Вернуться к обсуждению','cancel-guess','ghost')}</div></section>`}
 function result(){
  const win=round.winner==='civil',spy=round.winner==='spy',title=win?'Мирные победили!':spy?'Шпионы победили!':'Роли раскрыты';
- return `<section class="round-view"><div class="center"><div style="font-size:47px;margin:6px 0 11px">${win?'🎉':spy?'🕶️':'🔎'}</div><h1 class="result-title ${win?'accent':spy?'danger':''}">${title}</h1><p>${safe(round.reason)}</p></div><section class="panel result-card"><div class="phase-meta"><span>Секретное слово</span><span>${safe(round.group)}</span></div><div class="result-word">${safe(round.word)}</div>${round.guess!==null?`<p style="margin-top:6px">Ответ шпиона: ${safe(round.guess)}</p>`:''}<div class="result-list">${round.players.map((name,i)=>`<div class="result-row">${avatar(name,i)}<div class="name"><strong>${safe(name)}</strong><span class="role-tag ${round.spies.includes(i)?'bad':''}">${round.spies.includes(i)?'Шпион':'Мирный'}</span></div>${round.tally?`<span class="result-votes">${round.tally[i]} голосов</span>`:''}</div>`).join('')}</div></section>${btn('Новый раунд','start','primary role-button')}<div class="row-buttons">${btn('Настройки игры','home','secondary')}</div></section>`
+ return `<section class="round-view"><div class="center"><div style="font-size:47px;margin:6px 0 11px">${win?'🎉':spy?'🕶️':'🔎'}</div><h1 class="result-title ${win?'accent':spy?'danger':''}">${title}</h1><p>${safe(round.reason)}</p></div><section class="panel result-card"><div class="phase-meta"><span>Секретное слово</span><span>${safe(round.group)}</span></div><div class="result-word">${safe(round.word)}</div>${wordExplanation(round.description)}${round.guess!==null?`<p style="margin-top:6px">Ответ шпиона: ${safe(round.guess)}</p>`:''}<div class="result-list">${round.players.map((name,i)=>`<div class="result-row">${avatar(name,i)}<div class="name"><strong>${safe(name)}</strong><span class="role-tag ${round.spies.includes(i)?'bad':''}">${round.spies.includes(i)?'Шпион':'Мирный'}</span></div>${round.tally?`<span class="result-votes">${round.tally[i]} голосов</span>`:''}</div>`).join('')}</div></section>${btn('Новый раунд','start','primary role-button')}<div class="row-buttons">${btn('Настройки игры','home','secondary')}</div></section>`
 }
 function render(){
  const f={setup,library,role,discussion,voteCover,vote,guess:guessView,result,soloRole:soloRoleView,soloChat:soloChatView,soloVote:soloVoteView,soloGuess:soloGuessView,soloResult:soloResultView}[phase]||setup;
@@ -120,16 +122,25 @@ function showModal(html){mc.innerHTML=html;if(!modal.open)modal.showModal()}
 function closeModal(){if(modal.open)modal.close();mc.innerHTML=''}
 function modalHead(title){return `<div class="modal-head"><h2>${title}</h2>${btn('×','close-modal','icon-btn','aria-label="Закрыть"')}</div>`}
 function showHelp(){if(db.mode==='solo'&&phase!=='library'){soloHelp();return}showModal(modalHead('Как играть')+`<ol class="rules"><li><strong>Добавьте игроков.</strong> Выберите количество шпионов, время, категории и сложность. Простая сложность — повседневные знакомые слова. Свои категории доступны при любой сложности.</li><li><strong>Раздайте роли.</strong> Передавайте телефон по очереди. У мирных игроков одно слово, шпионы его не знают. Скрывайте карточку перед передачей.</li><li><strong>Обсуждайте.</strong> Каждый задаёт вопрос любому игроку. Не называйте слово, иначе шпион догадается.</li><li><strong>Голосуйте.</strong> Каждый тайно выбирает столько подозреваемых, сколько шпионов. Мирные побеждают, если лидеры голосования — все шпионы и нет ничьи на границе.</li><li><strong>Шанс шпиона.</strong> До голосования шпион может один раз назвать слово: верный ответ — его победа, неверный — победа мирных.</li></ol><p class="hint">Игра рассчитана на одну компанию и один телефон. Имена, настройки и свои слова сохраняются на этом устройстве.</p>${btn('Понятно','close-modal','primary full','style="margin-top:18px"')}`)}
-function newGroup(){showModal(modalHead('Новая категория')+`<form id="new-group-form"><div class="field"><label for="custom-name">Название</label><input id="custom-name" required maxlength="45" placeholder="Например, наша компания"></div><div class="field"><label for="custom-words">Слова и фразы</label><textarea id="custom-words" required placeholder="По одному слову на строку&#10;Можно вставить целый список"></textarea><p class="hint">Можно разделять слова запятыми, точками с запятой или переносами строк.</p></div><p id="custom-error" class="invalid"></p><button type="submit" class="primary full">Создать категорию</button></form>`)}
-function wordsFrom(s){return [...new Map(s.split(/[\n,;]+/).map(x=>x.trim()).filter(x=>x&&x.length<=160).map(x=>[normal(x),x])).values()]}
+function newGroup(){showModal(modalHead('Новая категория')+`<form id="new-group-form"><div class="field"><label for="custom-name">Название</label><input id="custom-name" required maxlength="45" placeholder="Например, наша компания"></div><div class="field"><label for="custom-words">Слова и фразы</label><textarea id="custom-words" required placeholder="По одному слову на строку&#10;Можно вставить целый список"></textarea><p class="hint">Слова можно разделять запятыми, точками с запятой или строками. Чтобы задать пояснение, напишите на одной строке: слово | пояснение.</p></div><p id="custom-error" class="invalid"></p><button type="submit" class="primary full">Создать категорию</button></form>`)}
+function wordEntries(s){
+ const m=new Map();
+ for(const line of s.split(/\n+/)){
+  if(line.includes('|')){const [w,...rest]=line.split('|'),word=w.trim(),description=rest.join('|').trim().slice(0,600);if(word&&word.length<=160)m.set(normal(word),{word,description});}
+  else for(const word of line.split(/[,;]+/).map(x=>x.trim()).filter(x=>x&&x.length<=160))m.set(normal(word),{word,description:''});
+ }
+ return [...m.values()];
+}
+function wordsFrom(s){return wordEntries(s).map(e=>e.word)}
+function customDescriptions(entries,existing={}){return Object.fromEntries([...Object.entries(existing||{}),...entries.filter(e=>e.description).map(e=>[normal(e.word),e.description])]);}
 function manage(id){
  const g=groups().find(x=>x.id===id);if(!g)return;
  const title=safe(g.name); const custom=g.custom;
- showModal(modalHead(title)+`<p>${format(g.words.length)} слов и фраз. ${custom?'Редактируйте список ниже.':safe(g.description||'Встроенная категория.')}</p>${custom?`<form id="rename-group" class="input-row" data-id="${safe(id)}"><input id="rename-name" value="${safe(g.name)}" maxlength="45" required aria-label="Название категории"><button class="secondary" type="submit">Переименовать</button></form><form id="add-words" data-id="${safe(id)}"><div class="field"><label for="new-words">Добавить слова</label><textarea id="new-words" placeholder="Вставьте слова по одному на строку" required></textarea></div><button class="primary full" type="submit">Добавить</button></form>`:''}
+ showModal(modalHead(title)+`<p>${format(g.words.length)} слов и фраз. ${custom?'Редактируйте список ниже.':safe(g.description||'Встроенная категория.')}</p>${custom?`<form id="rename-group" class="input-row" data-id="${safe(id)}"><input id="rename-name" value="${safe(g.name)}" maxlength="45" required aria-label="Название категории"><button class="secondary" type="submit">Переименовать</button></form><form id="add-words" data-id="${safe(id)}"><div class="field"><label for="new-words">Добавить слова</label><textarea id="new-words" placeholder="Слово | пояснение (необязательно)" required></textarea></div><p class="hint">Можно дополнить описание существующего слова, указав его снова через |.</p><button class="primary full" type="submit">Добавить</button></form>`:''}
  <div class="field"><label for="word-search">Поиск по словам</label><input id="word-search" placeholder="Найти слово" data-id="${safe(id)}" autocomplete="off"></div><div class="word-list" id="word-list">${wordRows(g,'')}</div><p class="hint" id="word-list-hint">${g.words.length>120?'Показаны первые 120. Используйте поиск для остальных.':''}</p>
  ${custom?btn('Удалить категорию','delete-group','ghost full danger',`data-id="${safe(id)}" style="margin-top:14px"`):''}`)
 }
-function wordRows(g,q){const found=g.words.filter(w=>!q||normal(w).includes(normal(q)));return found.slice(0,120).map(w=>`<div class="word-row"><span>${safe(w)}</span>${g.custom?btn('×','delete-word','icon-btn',`data-id="${safe(g.id)}" data-word="${safe(w)}" aria-label="Удалить слово"`):''}</div>`).join('')||'<p class="empty">Слов пока нет.</p>'}
+function wordRows(g,q){const found=g.words.filter(w=>!q||normal(w).includes(normal(q)));return found.slice(0,120).map(w=>`<div class="word-row"><div class="word-entry"><strong>${safe(w)}</strong><small>${safe(WordDescriptions.describe(w,g))}</small></div>${g.custom?btn('×','delete-word','icon-btn',`data-id="${safe(g.id)}" data-word="${safe(w)}" aria-label="Удалить слово"`):''}</div>`).join('')||'<p class="empty">Слов пока нет.</p>'}
 function confirmAction(title,message,action,extra=''){showModal(modalHead(title)+`<p>${safe(message)}</p><div class="row-buttons">${btn('Отмена','close-modal','secondary')}${btn('Подтвердить',action,'primary',extra)}</div>`)}
 function active(){return ['role','discussion','voteCover','vote','guess','soloRole','soloChat','soloVote','soloGuess'].includes(phase)}
 document.addEventListener('click',e=>{
@@ -151,15 +162,16 @@ document.addEventListener('click',e=>{
  case 'select-none':db.groups=[];save();refreshLibraryList();break;
  case 'toggle-group':{
   const g=groups().find(x=>x.id===id);if(!g)return;
-  if(g.adult&&!db.groups.includes(id)){confirmAction('Включить категорию 18+?','В раундах могут появляться интимные и другие взрослые слова. Выбирайте эту категорию только для взрослой компании.','enable-adult',`data-id="${safe(id)}"`);break;}
+  if(g.adult&&!db.groups.includes(id)){confirmAction('Включить категорию 18+?','Интимная лексика, азартные игры, смерть, расчленение и тяжёлые травмы. Только для взрослых и не для слабонервных. В категории нет изображений.','enable-adult',`data-id="${safe(id)}"`);break;}
   db.groups=db.groups.includes(id)?db.groups.filter(x=>x!==id):[...db.groups,id];save();refreshLibraryList();break;
  }
  case 'enable-adult':if(groups().some(g=>g.id===id&&g.adult)&&!db.groups.includes(id)){db.groups.push(id);save()}closeModal();refreshLibraryList();break;
  case 'new-group':newGroup();break;
- case 'manage-group':manage(id);break;
+ case 'manage-group':if(groups().find(g=>g.id===id)?.adult&&!db.groups.includes(id)){confirmAction('Открыть список 18+?','Список содержит интимную лексику, слова о смерти и тяжёлых травмах. Только для взрослых.','view-adult',`data-id="${safe(id)}"`)}else manage(id);break;
+ case 'view-adult':manage(id);break;
  case 'delete-group':confirmAction('Удалить категорию?','Все слова в этой категории будут удалены.','confirm-delete-group',`data-id="${safe(id)}"`);break;
  case 'confirm-delete-group':db.custom=db.custom.filter(g=>g.id!==id);db.groups=db.groups.filter(x=>x!==id);save();closeModal();render();toast('Категория удалена');break;
- case 'delete-word':{const g=db.custom.find(g=>g.id===id);if(!g)return;g.words=g.words.filter(w=>w!==b.dataset.word);save();refreshLibraryList();manage(id);toast('Слово удалено');break}
+ case 'delete-word':{const g=db.custom.find(g=>g.id===id);if(!g)return;g.words=g.words.filter(w=>w!==b.dataset.word);if(g.descriptions)delete g.descriptions[normal(b.dataset.word)];save();refreshLibraryList();manage(id);toast('Слово удалено');break}
  case 'start':begin();break;
  case 'reveal-role':round.revealed=true;render();break;
  case 'next-role':round.revealed=false;if(round.idx<round.players.length-1){round.idx++;render()}else{round.deadline=Date.now()+round.duration*1000;go('discussion')}break;
@@ -186,8 +198,8 @@ document.addEventListener('change',e=>{if(['format','difficulty'].includes(e.tar
 document.addEventListener('submit',e=>{
  const f=e.target;e.preventDefault();
  if(f.id==='add-player'){if(db.players.length>=30)return;const inp=document.querySelector('#new-player'),v=inp.value.trim()||'Игрок '+(db.players.length+1);if(db.players.some(p=>normal(p)===normal(v))){toast('Игрок с таким именем уже есть.');return}db.players.push(v);save();render();document.querySelector('#new-player')?.focus()}
- if(f.id==='new-group-form'){const name=document.querySelector('#custom-name').value.trim(),words=wordsFrom(document.querySelector('#custom-words').value),error=document.querySelector('#custom-error');if(!name||!words.length){error.textContent='Введите название и хотя бы одно слово до 160 символов.';return}if(groups().some(g=>normal(g.name)===normal(name))){error.textContent='Категория с таким названием уже есть.';return}const id='c'+Date.now()+Math.random().toString(36).slice(2,7);db.custom.push({id,name,icon:'✦',custom:true,words});db.groups.push(id);save();libTab='custom';libQuery='';closeModal();render();toast('Категория создана')}
- if(f.id==='add-words'){const g=db.custom.find(g=>g.id===f.dataset.id);if(!g)return;const existing=new Set(g.words.map(normal));const add=wordsFrom(document.querySelector('#new-words').value).filter(w=>!existing.has(normal(w)));g.words.push(...add);save();refreshLibraryList();manage(g.id);toast(add.length?'Добавлено: '+add.length:'Новых слов нет')}
+ if(f.id==='new-group-form'){const name=document.querySelector('#custom-name').value.trim(),entries=wordEntries(document.querySelector('#custom-words').value),words=entries.map(e=>e.word),error=document.querySelector('#custom-error');if(!name||!words.length){error.textContent='Введите название и хотя бы одно слово до 160 символов.';return}if(groups().some(g=>normal(g.name)===normal(name))){error.textContent='Категория с таким названием уже есть.';return}const id='c'+Date.now()+Math.random().toString(36).slice(2,7);db.custom.push({id,name,icon:'✦',custom:true,words,descriptions:customDescriptions(entries)});db.groups.push(id);save();libTab='custom';libQuery='';closeModal();render();toast('Категория создана')}
+ if(f.id==='add-words'){const g=db.custom.find(g=>g.id===f.dataset.id);if(!g)return;const existing=new Set(g.words.map(normal));const entries=wordEntries(document.querySelector('#new-words').value),add=entries.map(e=>e.word).filter(w=>!existing.has(normal(w)));g.words.push(...add);g.descriptions=customDescriptions(entries,g.descriptions);save();refreshLibraryList();manage(g.id);toast(add.length?'Добавлено: '+add.length:entries.some(e=>e.description)?'Пояснения сохранены':'Новых слов нет')}
  if(f.id==='rename-group'){const g=db.custom.find(g=>g.id===f.dataset.id);const name=document.querySelector('#rename-name').value.trim();if(!g||!name)return;if(groups().some(x=>x.id!==g.id&&normal(x.name)===normal(name))){toast('Такое название уже есть.');return}g.name=name;save();refreshLibraryList();manage(g.id);toast('Название обновлено')}
  if(f.id==='guess-form'){const guess=document.querySelector('#guess-word').value.trim();if(!guess)return;round.guess=guess;const win=normal(guess)===normal(round.word);round.winner=win?'spy':'civil';round.reason=win?'Шпион угадал секретное слово.':'Шпион не угадал секретное слово.';go('result')}
 });

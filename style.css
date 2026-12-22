@@ -28,3 +28,14 @@
 @media(max-width:700px){.solo-game-grid>.solo-mobile-actions{display:flex;width:100%;gap:8px;position:sticky;bottom:max(8px,env(safe-area-inset-bottom));padding:9px;background:#20212aee;backdrop-filter:blur(15px);border:1px solid var(--border);border-radius:14px;z-index:2;margin:0}.solo-game-grid>.solo-mobile-actions button{flex:1;min-width:0;padding:10px}}
 
 .adult-pack{border-color:#593f49}.adult-pack.active{background:#2c2025;border-color:#a95a6b}.adult-pack.active .check{background:#ff858f;border-color:#ff858f}.adult-pack .group-details{color:#d7aeb7}
+
+/* Plain-language secret word explanations. */
+.word-explanation{border:1px solid var(--border);background:rgba(255,255,255,.035);border-radius:14px;padding:12px 15px;text-align:left;width:100%;margin:12px 0;overflow-wrap:anywhere}
+.word-explanation>span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--muted);margin-bottom:5px}
+.word-explanation p,.secret-card .word-explanation p{font-size:14px;line-height:1.55;color:var(--text);margin:0;max-width:none}
+.secret-card .word-explanation{max-width:480px}
+.word-entry{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1;overflow-wrap:anywhere}
+.word-entry strong{font-size:14px;font-weight:600}
+.word-entry small{font-size:12px;line-height:1.45;color:var(--muted)}
+.word-row{align-items:flex-start}
+.solo-game>.word-explanation{margin:-3px 0 12px}

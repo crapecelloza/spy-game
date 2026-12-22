@@ -247,6 +247,8 @@ const SpyAI=(()=>{
  extra('Сигарета|Табак|Курение|Вейп|Никотин|Сигара|Кальян|Пепельница',4,{danger:'yes',edible:'no',place:'street',association:'запах, вредная привычка и ограничения'});
  extra('Ночной клуб|Бар|Стрип-клуб|Казино|Секс-шоп',5,{use:'fun',time:'night',money:'yes',crowd:'varies',indoor:'yes',association:'взрослые развлечения, посетители и расходы'});
  extra('Рулетка|Джекпот|Покер|Блэкджек|Лотерея|Ставка|Крупье|Игровой автомат|Фишки',6,{danger:'some',money:'yes',use:'fun',association:'случайность, деньги и риск'});
+ extra('Расчленение|Обезглавливание|Ампутация|Оторванная конечность|Открытый перелом|Скальпирование|Трепанация|Некроз|Гангрена|Трупное окоченение|Посмертные пятна|Разложение|Оголённая кость|Раздробленный череп|Выпотрошенное тело|Кровоподтёк|Рваная рана|Перелом|Гематома|Травма|Фантомная боль|Труп|Кусок плоти|Осколок кости',14,{use:'health',place:'many',danger:'yes',material:'natural',association:'тело, травма и медицинская тематика'});
+ extra('Зомби|Ходячий мертвец|Костяная рука|Маска ужаса|Частокол костей|Кукла из кошмара|Скелетная маска|Некромантия|Призрак',17,{association:'страшные истории, мрачные образы и вымысел'});
  const generic={size:'varies',place:'many',frequency:'some',danger:'some',money:'some',price:'varies',color:'varies',people:'some',experience:'some',time:'varies'};
  function profile(word,id){
   const n=norm(word);let i=Number(String(id).replace('g','')),f={...(base[i]||generic)};
