@@ -47,7 +47,7 @@ function icon(name,size=20){
  return '<svg class="ic ic-'+name+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
 }
 const KEY='shpion-2026-v1',built=window.BUILTIN_GROUPS,ordinary=built.filter(g=>!g.adult),newPacks=built.filter(g=>g.id.startsWith('x'));
-const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],modes:[],randomRule:false,randomPool:[],spyLevel:'medium',sound:true,vibration:true,theme:'lime',card:'plain',teams:[],history:[],scores:[],used:[]};
+const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],modes:[],randomRule:false,randomPool:[],spyLevel:'medium',sound:true,vibration:true,motion:true,avatars:[],theme:'violet',card:'plain',teams:[],history:[],scores:[],used:[]};
 let db,loaded={};
 try{loaded=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{}
 db=Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,(Array.isArray(v)?Array.isArray(loaded[k]):typeof loaded[k]===typeof v)?loaded[k]:v]));
@@ -126,7 +126,19 @@ function ruleLock(code){
  return reason;
 }
 const possibleRules=()=>db.randomPool.filter(id=>!ruleLock(id));
+const allFaces=Array.from({length:30},(_,i)=>i);
+function alignAvatars(){
+ const taken=new Set();
+ const seats=db.players.map((_,i)=>{
+  const id=db.avatars[i];
+  if(!allFaces.includes(id)||taken.has(id))return null;
+  taken.add(id);return id;
+ });
+ const free=allFaces.filter(id=>!taken.has(id));
+ db.avatars=seats.map(id=>id??free.shift());
+}
 function sanitize(){
+ alignAvatars();
  db.spies=Math.max(1,Math.min(maxSpies(),Math.floor(db.spies)||1));
  db.seconds=Math.max(30,Math.min(3600,Math.floor(db.seconds)||300));
  db.roles=[...new Set(db.roles)].filter(r=>special.includes(r)&&(r!=='traitor'||canTraitor())).slice(0,capacity());
@@ -172,36 +184,85 @@ function show(title,html,wide=false){
  mc.innerHTML=`<div class="modal-head"><h2 id="modal-heading">${safe(title)}</h2>${sym('close','close','Закрыть')}</div><div class="modal-body">${html}</div>`;
  modal.classList.toggle('wide',wide);if(!modal.open)modal.showModal();modal.scrollTop=0;
 }
-function closePanel(){if(modal.open)modal.close();mc.innerHTML=''}
+function closePanel(){
+ if(modal.open){
+  modal.close();pull=null;modal.style.transform='';modal.classList.remove('pulled','pulling');
+ }
+ mc.innerHTML='';
+}
+// Only a deliberate downward drag on the sheet header dismisses it.
+// Lists, forms, and private cards retain their regular touch handling.
+let pull;
+modal.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0||!e.target.closest('.modal-head')||e.target.closest('button')||innerWidth>580)return;
+ pull={id:e.pointerId,x:e.clientX,y:e.clientY,distance:0,animated:db.motion&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches};
+ e.target.closest('.modal-head').setPointerCapture(e.pointerId);
+});
+modal.addEventListener('pointermove',e=>{
+ if(!pull||pull.id!==e.pointerId)return;
+ const dy=e.clientY-pull.y;
+ pull.distance=Math.abs(e.clientX-pull.x)>dy?0:dy;
+ if(!pull.animated||(!modal.classList.contains('pulling')&&pull.distance<6))return;
+ modal.classList.add('pulled','pulling');
+ modal.style.transform='translateY('+Math.min(190,pull.distance*.8)+'px)';
+});
+function releaseSheet(e){
+ if(!pull||e.pointerId!==pull.id)return;
+ const dismiss=e.type==='pointerup'&&pull.distance>Math.min(100,modal.offsetHeight*.35);
+ pull=null;
+ modal.style.transform='';
+ modal.classList.remove('pulling');
+ if(dismiss)closePanel();
+}
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])modal.addEventListener(ev,releaseSheet);
 function showConfirm(title,text,a,attr='',yes='Подтвердить'){show(title,`<p>${safe(text)}</p><div class="btns">${button('close','Отмена','secondary')}${button(a,yes,'primary',attr)}</div>`)}
-const logo='<svg class="logo" width="41" height="37" viewBox="0 0 48 44" fill="currentColor" aria-hidden="true"><path d="M12 17 16 4q1-2 4-1l5 2 6-2q2-1 3 2l3 12Q25 13 12 17ZM0 22q24-11 48 0l-2 2H2zM5 27h15l4 1 4-1h15l-3 9q-10 5-13-2l-2-3h-2l-2 3q-4 7-13 2z"/></svg>';
+const logo='<svg class="logo" width="48" height="44" viewBox="0 0 48 44" fill="currentColor" aria-hidden="true"><path d="M11 16.8 15 5a3 3 0 0 1 4-2l5 2 6-2a3 3 0 0 1 3.6 2l3.8 11.6Q24 14 11 16.8Z"/><path d="M.8 22Q23 13 47 22c1 .5 1 1.4 0 1.7L24 25 1 23.7Q-.4 23.4.8 22Z"/><path d="m8 26 13 1.1q3-1.6 6 0L40 26l-2.7 6.1Q29 36 26 29.8q-2-2-4 0Q19 36 11 32Z"/><path d="M5 30 18 37l4 5L8 38l2-2Zm38 0-5 6 2 2-14 4 4-5Z"/></svg>';
 function nav(){
  const inRound=page==='round';
+ document.documentElement.dataset.screen=page;
  header.innerHTML=`<div class="wrap bar">${button('home',logo+'<b>ШПИОН</b>','brand','aria-label="Шпион, на главную"')}
  ${inRound?'':`<nav>${[['home','game','Игра'],['library','grid','Категории'],['history','history','История']].map(([id,i,t])=>button(id,icon(i,19)+t,'nav-link',page===id?'aria-current="page"':'')).join('')}</nav>`}
- <div class="tools">${button('help',icon('help',19)+'<span>Правила</span>','rules-btn','aria-label="Правила"')}${sym('preferences','settings','Настройки приложения')}</div></div>`;
+ <div class="tools">${button('help',icon('help',21)+'<span>Правила</span>','rules-btn','aria-label="Правила"')}${sym('preferences','settings','Настройки приложения')}</div></div>`;
 }
 function navigate(id){
  closePanel();if(page==='round'&&id!=='round')window.RoundGame?.destroy();
  if(id==='library'){query='';activeTab='all'}
- page=id;nav();render();window.scrollTo(0,0);
+ page=id;nav();render(true);window.scrollTo(0,0);
 }
 function renderRound(html){
  if(page!=='round'){page='round';nav()}
  app.setAttribute('class','wrap round-host');app.innerHTML=html;window.scrollTo(0,0);
 }
-function render(){
+function render(enter=false){
  app.className='wrap screen-'+page;
  if(page==='home')app.innerHTML=home();
  else if(page==='library')app.innerHTML=library();
  else if(page==='history')app.innerHTML=historyPage();
+ if(enter)app.firstElementChild?.classList.add('enter');
+
 }
 const clock=s=>[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
-function portrait(i){
- const style=i%6;
- return `<span class="portrait p${style}" aria-hidden="true"><span class="face"><i></i><b></b></span></span>`;
+function avatarArt(id){
+ return `<span class="portrait" aria-hidden="true">${window.SpyAvatars?.face(id)||icon('spy',24)}</span>`;
 }
-function playerRows(){return db.players.map((p,i)=>`<div class="player-row">${portrait(i)}<input data-player="${i}" value="${safe(p)}" maxlength="30" aria-label="Имя игрока ${i+1}" placeholder="Имя игрока" autocomplete="off" spellcheck="false">${sym('edit-player','edit','Изменить имя',`data-i="${i}"`)}${sym('remove','close','Убрать игрока',`data-i="${i}"`)}</div>`).join('')}
+function portrait(i){return avatarArt(db.avatars[i]??i)}
+let avatarSeat=-1;
+function chooseAvatar(i){
+ avatarSeat=i;
+ const choices=allFaces.map(id=>{
+  const assigned=db.avatars.indexOf(id);
+  const label=assigned<0?'Аватар '+(id+1):'Аватар игрока '+db.players[assigned];
+  return button('pick-avatar',avatarArt(id)+(id===db.avatars[i]?icon('check',15):''),'avatar-choice',`data-i="${id}" aria-label="${safe(label)}" aria-pressed="${id===db.avatars[i]}"`);
+ }).join('');
+ show('Выберите аватар',`<p class="avatar-name">${safe(db.players[i]||'Игрок '+(i+1))}</p><div class="avatar-palette">${choices}</div><p class="avatar-hint">Если выбрать занятый портрет, игроки обменяются аватарами.</p>`);
+}
+function playerRows(){
+ return db.players.map((p,i)=>`<div class="player-row">
+  ${button('avatar',portrait(i),'change-avatar',`data-i="${i}" aria-label="Выбрать аватар для ${safe(p)}"`)}
+  <input data-player="${i}" value="${safe(p)}" maxlength="30" aria-label="Имя игрока ${i+1}" placeholder="Имя игрока" autocomplete="off" spellcheck="false">
+  ${sym('edit-player','edit','Изменить имя',`data-i="${i}"`)}
+  ${sym('remove','close','Убрать игрока',`data-i="${i}"`)}</div>`).join('');
+}
 function spyCount(){
  const step=(by,mark,verb,disabled)=>button('step',icon(mark,17),'',`aria-label="${verb} число шпионов" data-key="spies" data-dir="${by}" ${disabled?'disabled':''}`);
  return `<div class="stepper">${step(-1,'minus','Уменьшить',db.spies<=1)}<b>${db.spies}</b>${step(1,'plus','Увеличить',db.spies>=maxSpies())}</div>`;
@@ -210,7 +271,7 @@ const setting=(i,label,right)=>`<div class="setting"><span>${icon(i,20)}${label}
 const linkSetting=(i,label,a,val)=>`<button class="setting linked" data-action="${a}"><span>${icon(i,20)}${label}</span><b>${safe(val)}${icon('next',16)}</b></button>`;
 function rulesPanel(){
  const count=selected().length,reverse=!db.randomRule&&db.modes.includes('reverse');
- return `<div class="panel-head"><h2>${icon('sliders',22)}Настройки раунда</h2></div>
+ return `<div class="panel-head"><h2>${icon('sliders',23)}Настройки раунда</h2></div>
  ${reverse?setting('lock','Знаток','<b>1 игрок</b>'):setting('spy','Шпионы',spyCount())}
  ${setting('time','Таймер',`<div class="timer-tools">${button('duration',(db.timerEnabled?clock(db.seconds):'Без лимита')+icon('down',15),'duration','aria-label="Время раунда, '+(db.timerEnabled?clock(db.seconds):'без лимита')+'"')}${switcher('timer-toggle',db.timerEnabled,'Таймер')}</div>`)}
  ${linkSetting('level','Сложность слов','filters',diffLabels[db.difficulty])}
@@ -223,15 +284,17 @@ function available(){
 }
 function home(){
  const n=available();
- return `<section class="banner"><div><h1>Кто из вас <em>шпион?</em></h1>
- <div class="intro">${icon('users',18)} 3–30 игроков <i></i> ${icon('phone',17)} Один телефон</div></div></section>
+ return `<section class="banner">
+  <h1>Кто из вас <em>шпион?</em></h1>
+  <div class="intro"><span>${icon('users',19)}3–30 игроков</span><i></i><span>${icon('phone',18)}Один телефон</span></div>
+ </section>
  <div class="columns"><section class="panel players">
  <div class="panel-head"><h2>${icon('users',23)}Игроки ${badge(db.players.length)}</h2>${button('teams',icon('save',17)+'Составы','text-btn')}</div>
  <div class="roster">${playerRows()||'<p class="empty">Добавьте хотя бы трёх игроков</p>'}</div>
  <form id="add-player" class="inline"><input maxlength="30" placeholder="${db.players.length>=30?'Максимум 30 игроков':'Имя игрока'}" id="new-player" aria-label="Имя нового игрока" autocomplete="off" ${db.players.length>=30?'disabled':''}><button class="add" type="submit" ${db.players.length>=30?'disabled':''}>${icon('plus',18)} Добавить</button></form>
  </section><section id="options" class="panel options">${rulesPanel()}</section></div>
  <div class="bottom"><button class="word-stat" data-action="filters">${icon('layers',24)}<span><b>${format(n)} из ${format(db.custom.length?Deck.count(groups()):Deck.size())} вариантов</b><small>${safe(formatLabels[db.format])} · ${diffLabels[db.difficulty].toLowerCase()} сложность</small></span>${icon('next',16)}</button>
- ${button('start','Начать игру'+icon('arrow',23),'primary launch')}</div>
+ <div class="launch-area">${button('start',icon('play',22)+'<span>Начать игру</span>'+icon('arrow',23),'primary launch')}</div></div>
  <p id="problem" role="alert"></p>`;
 }
 function checkPlayers(){
@@ -299,7 +362,7 @@ function recordRound({players,roles,winners,title,reason,word,group,surprise=fal
  if(winners.length)players.forEach((name,i)=>{
   let record=db.scores.find(r=>normal(r.name)===normal(name));
   if(!record){record={name,games:0,wins:0};db.scores.push(record)}
-  record.name=name;record.games++;if(winners.includes(i))record.wins++;
+  record.name=name;record.avatar=db.avatars[i];record.games++;if(winners.includes(i))record.wins++;
  });
  save();
 }
@@ -307,7 +370,7 @@ function historyPage(){
  const scores=[...db.scores].sort((a,b)=>b.wins-a.wins||a.games-b.games||a.name.localeCompare(b.name,'ru'));
  return `<div class="page-head"><div><h1>История</h1><p>За каждую победу игрок получает одно очко.</p></div>${button('reset-ask','Сбросить','ghost',db.history.length||db.scores.length?'':'disabled')}</div>
  <div class="history-layout"><section class="panel"><div class="panel-head"><h2>${icon('trophy',23)}Счёт игроков</h2></div>
- ${scores.length?`<div class="scoreline head"><span>Игрок</span><span>Игр</span><span>Очки</span></div>${scores.map((s,i)=>`<div class="scoreline"><span>${portrait(i)}${safe(s.name)}</span><span>${s.games}</span><b>${s.wins}</b></div>`).join('')}`:'<p class="empty">Счёт появится после первой победы.</p>'}
+ ${scores.length?`<div class="scoreline head"><span>Игрок</span><span>Игр</span><span>Очки</span></div>${scores.map((s,i)=>`<div class="scoreline"><span>${avatarArt(s.avatar??i)}${safe(s.name)}</span><span>${s.games}</span><b>${s.wins}</b></div>`).join('')}`:'<p class="empty">Счёт появится после первой победы.</p>'}
  </section><section class="panel"><div class="panel-head"><h2>${icon('history',22)}Последние раунды</h2></div>
  ${db.history.map((r,i)=>`<button class="match" data-action="recap" data-i="${i}"><span><strong>${safe(r.title)}</strong><small>${safe(r.surprise?'Розыгрыш':r.adult?'Слово скрыто · 18+':r.word)} · ${r.players.length} ${plural(r.players.length,'игрок','игрока','игроков')}</small></span><time>${new Date(r.time).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time>${icon('next',16)}</button>`).join('')||'<p class="empty">Здесь сохранятся результаты последних 100 раундов.</p>'}
  </section></div><div class="center">${button('home','К игре '+icon('arrow'),'primary')}</div>`;
@@ -367,23 +430,25 @@ function teams(){
  <form id="save-team" class="inline"><input id="team-name" maxlength="40" placeholder="Название компании" aria-label="Название компании" required><button class="primary">Сохранить</button></form>
  ${db.teams.map((t,i)=>`<div class="item"><button class="team" data-action="use-team" data-i="${i}"><b>${safe(t.name)}</b><small>${safe(t.players.join(', '))}</small></button>${sym('remove-team','trash','Удалить состав',`data-i="${i}"`)}</div>`).join('')}`);
 }
-const themes={lime:'Лайм',blue:'Лёд',orange:'Янтарь'},backs={plain:'Однотонная',grid:'Сетка',lines:'Полосы'};
+const themes={violet:'Ирис',lime:'Лайм',blue:'Лёд',orange:'Янтарь'},backs={plain:'Классика',grid:'Сетка',lines:'Полосы'};
 function applyDesign(){
- document.documentElement.dataset.theme=themes[db.theme]?db.theme:'lime';
+ document.documentElement.dataset.theme=Object.prototype.hasOwnProperty.call(themes,db.theme)?db.theme:'violet';
+ document.documentElement.dataset.motion=db.motion?'on':'off';
  document.documentElement.dataset.card=backs[db.card]?db.card:'plain';
 }
 function designChoices(k,options){
- return '<div class="pills">'+Object.entries(options).map(([v,label])=>button('design',label,'pill',`data-key="${k}" data-val="${v}" aria-pressed="${v===db[k]}"`)).join('')+'</div>';
+ return '<div class="pills design-pills">'+Object.entries(options).map(([v,label])=>button('design','<i aria-hidden="true"></i>'+label,'pill',`data-key="${k}" data-val="${v}" aria-pressed="${v===db[k]}"`)).join('')+'</div>';
 }
 function preferences(){
  show('Настройки приложения',`<h3>Цвет темы</h3>${designChoices('theme',themes)}<h3>Рубашка карточки</h3>${designChoices('card',backs)}
+ <div class="item"><div><b>Анимации</b><small>${window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'Движение ограничено в настройках устройства':'Панорама города, переходы и карточки'}</small></div>${switcher('motion',db.motion,'Анимации')}</div>
  <div class="item"><div><b>Звуки</b><small>Нажатия, раздача, таймер и итог</small></div>${switcher('sound',db.sound,'Звуки')}</div>
  <div class="item"><div><b>Вибрация</b><small>${typeof navigator.vibrate==='function'?'Короткий отклик во время игры':'Недоступна в этом браузере'}</small></div>${switcher('vibration',db.vibration&&!!navigator.vibrate,'Вибрация',navigator.vibrate?'':'disabled')}</div>
  <p class="spaced">Слова из выбранных категорий повторяются только после исчерпания доступного набора.</p>
  ${button('close','Готово','primary full')}`);
 }
 function help(){
- show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>
+ show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. Чтобы сменить портрет, нажмите на него. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>
  <li><b>Передавайте телефон по кругу.</b> Удерживайте кнопку до открытия карточки, запомните роль и нажмите «Скрыть и передать». Мирные видят слово с пояснением. Шпион получает подсказки в зависимости от выбранного уровня. При сворачивании игры карточка закроется.</li>
  <li><b>Задавайте друг другу вопросы.</b> Кто-то отвечает слишком общо? Возможно, это шпион. Не произносите загаданное слово и не читайте определение. Шпион может сделать одну догадку до голосования.</li>
  <li><b>Голосуйте по очереди.</b> Выберите столько подозреваемых, сколько шпионов. Мирные побеждают, если выявлены все шпионы. При ничьей за решающие места пройдёт повторный тур. В классической игре при второй ничьей побеждают шпионы. Каждый победитель получает очко.</li></ol>
@@ -462,17 +527,31 @@ document.addEventListener('click',e=>{
   case 'help':help();break;
   case 'preferences':preferences();break;
   case 'design':if(k==='theme'||k==='card'){db[k]=b.dataset.val;applyDesign();save();preferences()}break;
-  case 'vibration':case 'sound':
-   db[a]=!db[a];save();if(db[a])feedback('tap');preferences();break;
+  case 'motion':case 'vibration':case 'sound':
+   db[a]=!db[a];applyDesign();save();if(db[a])feedback('tap');preferences();break;
+  case 'avatar':chooseAvatar(i);break;
+  case 'pick-avatar':{
+   if(avatarSeat<0||avatarSeat>=db.players.length||!allFaces.includes(i))break;
+   const prev=db.avatars.indexOf(i);
+   if(prev>=0)db.avatars[prev]=db.avatars[avatarSeat];
+   db.avatars[avatarSeat]=i;save();closePanel();
+   document.querySelectorAll('.change-avatar').forEach((el,seat)=>{el.innerHTML=portrait(seat)});
+   const changed=$('.change-avatar[data-i="'+avatarSeat+'"]');
+   changed?.focus({preventScroll:true});changed?.firstElementChild?.classList.add('chosen');avatarSeat=-1;
+   break;
+  }
   case 'edit-player':{const el=$('[data-player="'+i+'"]');el.focus();el.select();break}
-  case 'remove':db.players.splice(i,1);save();render();break;
+  case 'remove':{
+   const top=$('.roster').scrollTop;
+   db.players.splice(i,1);db.avatars.splice(i,1);save();render();$('.roster').scrollTop=top;break;
+  }
   case 'teams':teams();break;
   case 'remove-team':showConfirm('Удалить состав?',db.teams[i].name,'confirm-team',`data-i="${i}"`,'Удалить');break;
   case 'confirm-team':db.teams.splice(i,1);save();teams();break;
-  case 'use-team':db.players=[...db.teams[i].players];save();closePanel();render();break;
+  case 'use-team':db.players=[...db.teams[i].players];db.avatars=[...(db.teams[i].avatars||[])];save();closePanel();render();break;
   case 'step':{
     db.spies+=Number(b.dataset.dir);
-    save();$('#options').innerHTML=rulesPanel();break;
+    save();$('#options').innerHTML=rulesPanel();$('.stepper b')?.classList.add('bump');break;
   }
   case 'duration':duration();break;
   case 'timer-toggle':db.timerEnabled=!db.timerEnabled;save();$('#options').innerHTML=rulesPanel();break;
@@ -520,10 +599,19 @@ document.addEventListener('click',e=>{
   case 'confirm-delete':
    if(!g?.custom)break;db.custom=db.custom.filter(x=>x!==g);db.groups=db.groups.filter(x=>x!==editId);db.favorites=db.favorites.filter(x=>x!==editId);save();closePanel();refresh();break;
  }
+ // A settings update replaces the controls. Animate only the one that changed.
+ if(b.getAttribute('role')==='switch'&&!b.isConnected){
+  const switches=(modal.open?mc:app).querySelectorAll('button[role=switch]');
+  const changed=Array.from(switches).find(el=>el.getAttribute('aria-label')===b.getAttribute('aria-label'));
+  changed?.classList.add('switched');
+  if(e.detail===0)changed?.focus({preventScroll:true});
+ }
 });
 document.addEventListener('input',e=>{
  const el=e.target;
- if(el.hasAttribute('data-player')){db.players[Number(el.dataset.player)]=el.value;save();$('#problem').textContent=''}
+ if(el.hasAttribute('data-player')){db.players[Number(el.dataset.player)]=el.value;
+  el.parentElement.querySelector('.change-avatar').setAttribute('aria-label','Выбрать аватар для '+el.value);
+  save();$('#problem').textContent=''}
  if(el.id==='group-search'){query=el.value;refresh()}
  if(el.id==='word-search'){wordPage=0;wordRows()}
 });
@@ -537,14 +625,16 @@ document.addEventListener('submit',e=>{
  const g=findGroup(editId);feedback('tap');
  if(f.id==='add-player'&&db.players.length<30){
   let name=$('#new-player').value.trim(),j=db.players.length+1;
+  const keepTyping=!!name||document.activeElement===$('#new-player');
   if(!name){while(db.players.includes('Игрок '+j))j++;name='Игрок '+j}
   if(db.players.some(w=>normal(w)===normal(name))){toast('Игрок с этим именем уже есть');return}
-  db.players.push(name);save();render();const list=$('.roster');list.scrollTop=list.scrollHeight;$('#new-player').focus({preventScroll:true});
+  db.players.push(name);save();render();const list=$('.roster');list.scrollTop=list.scrollHeight;list.lastElementChild?.classList.add('arrived');
+  if(keepTyping)$('#new-player').focus({preventScroll:true});
  }
  if(f.id==='save-team'){
   const name=$('#team-name').value.trim(),issue=checkPlayers();if(issue){toast(issue);return}
   if(!name||db.teams.some(t=>normal(t.name)===normal(name))){toast('Укажите уникальное название');return}
-  db.teams.push({name,players:db.players.map(p=>p.trim())});save();teams();toast('Состав сохранён');
+  db.teams.push({name,players:db.players.map(p=>p.trim()),avatars:[...db.avatars]});save();teams();toast('Состав сохранён');
  }
  if(f.id==='timer-form'){
   const duration=Number($('#mins').value)*60+Number($('#secs').value);
@@ -568,5 +658,5 @@ document.addEventListener('submit',e=>{
 });
 modal.addEventListener('click',e=>{if(e.target===modal)closePanel()});
 modal.addEventListener('cancel',e=>{e.preventDefault();closePanel()});
-applyDesign();save();nav();render();
+applyDesign();save();nav();render(true);
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});

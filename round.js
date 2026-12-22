@@ -92,7 +92,53 @@ window.RoundGame = (() => {
   }
   function header(text) {
     return `<div class="rg-meter"><span>${text}</span><b>${s.index+1} / ${s.n}</b></div>
-      <div class="rg-track"><i style="width:${(s.index+1)/s.n*100}%"></i></div>`;
+      <div class="rg-track" aria-hidden="true">${s.ids.map(i=>`<i class="${i===s.index?'now':i<s.index?'done':''}"></i>`).join('')}</div>`;
+  }
+  function recipient() {
+    return `<div class="rg-title rg-recipient">${portrait(s.index)}
+      <div><p>${s.opened?'Ваша карточка':'Передайте телефон'}</p><h1>${safe(s.players[s.index])}</h1></div></div>`;
+  }
+  // The card back is entirely public. Its geometry never depends on the role.
+  const engraving=`<svg class="rg-engraving" aria-hidden="true" viewBox="0 0 220 296" fill="none" stroke="currentColor">
+    <path d="M25 10h170l15 15v246l-15 15H25l-15-15V25Z" opacity=".8"/>
+    <path d="M29 15h162l14 14v238l-14 14H29l-14-14V29Z" opacity=".45"/>
+    ${['','translate(220 0) scale(-1 1)','translate(220 296) scale(-1 -1)','translate(0 296) scale(1 -1)'].map((t,index)=>`<g transform="${t}">
+      <path d="m18 18 2-7 2 7 7 2-7 2-2 7-2-7-7-2Z" fill="currentColor" stroke="none"/>
+      <path d="M33 21h41m-53 12v48m0-31 29-29${index<2?'m11 0-40 40m0 11 51-51':''}" opacity=".5"/>
+      <path d="M32 29v6m-3-3h6M16 123l7-7V95l-7-7M83 15l6 6h21"/>
+    </g>`).join('')}
+    <g transform="translate(110 139)">
+      ${Array.from({length:48},(_,i)=>`<path d="M0 -56V-${i%4===0?91:i%2===0?78:70}" transform="rotate(${i*7.5})" opacity="${i%4===0 ? .85 : .34}"/>`).join('')}
+      <circle r="82" opacity=".32" stroke-dasharray="1 3.95"/><circle r="60" opacity=".35"/>
+      <path d="M0-102Q14-45 88 0 14 45 0 102Q-14 45-88 0-14-45 0-102Z" opacity=".55"/>
+      <path d="M-89 0Q0-84 89 0 0 84-89 0Z" fill="var(--rg-stock)" stroke-width="1.6"/>
+      <path d="M-78 0Q0-69 78 0 0 69-78 0Z" opacity=".6"/>
+      <circle r="45" fill="var(--rg-stock)" stroke-width="1.4"/><circle r="40" stroke-dasharray=".9 2.4"/>
+      <path fill="currentColor" stroke="none" d="M0-111l3 9-3 9-3-9ZM0 111l3-9-3-9-3 9ZM-94 0l7-3 7 3-7 3Zm188 0-7-3-7 3 7 3Z"/>
+    </g>
+  </svg>`;
+  function covered(voting=false){
+    const caption=voting?'Выбор скрыт':'Роль скрыта';
+    return `<section class="rg-card rg-covered ${voting?'rg-voting':'secret-card'}">
+      <div class="rg-deck">
+        <div class="rg-art">${engraving}<div class="rg-seal" aria-hidden="true">${voting?glyph('vote',44):logo}</div>
+          <h2>${caption}</h2></div>
+      </div>
+      <p>${glyph('lock',15)}${voting?'Голосуйте, пока никто не видит экран.':'Убедитесь, что экран видите только вы.'}</p>
+    </section>`;
+  }
+  function radar(content){
+    return `<div class="rg-radar" aria-hidden="true"><div class="rg-sweep"></div>
+      <i></i><i></i><i></i><div class="rg-dot">${content}</div></div>`;
+  }
+  function medal(mark) {
+    return `<div class="rg-win" aria-hidden="true"><svg viewBox="0 0 160 80">
+      ${['','translate(160 0) scale(-1 1)'].map(t=>`<g transform="${t}" fill="currentColor">
+        <path d="M66 70Q20 61 24 19Q20 60 59 64Z"/><path d="M25 31Q10 19 24 5Q30 15 25 31M27 44Q14 42 9 23Q23 27 27 44M34 56Q13 57 5 41Q25 43 34 56M49 65Q30 74 16 60Q36 57 49 65M64 69Q51 83 32 75Q45 67 64 69"/>
+        <path d="M26 40Q26 26 40 20Q39 33 26 40M32 52Q30 39 44 31Q44 43 32 52M44 62Q37 50 48 41Q52 53 44 62" opacity=".7"/>
+        <path d="M48 4l1.5 6L56 12l-6.5 1.5L48 20l-1.7-6.5L40 12l6.3-2Z"/>
+      </g>`).join('')}
+    </svg>${glyph(mark,43)}</div>`;
   }
   function detective() {
     if(s.checked!==-1) return `<div class="rg-check-confirm">Проверка завершена<br><b>${safe(s.players[s.checked])} · ${titles[s.roles[s.checked]]}</b></div>`;
@@ -124,7 +170,7 @@ window.RoundGame = (() => {
     const categoryName=hasCategory?s.spyGroup||s.group:s.group;
     const category=hasCategory&&s.word&&categoryKey(categoryName).includes(categoryKey(s.word))?'Категория скрыта, чтобы не выдать слово':categoryName;
     const label=s.second?'Повторная раздача':'Раздача ролей';
-    return `${header(label)}<div class="rg-title"><p>${s.opened?'Ваша карточка':'Передайте телефон'}</p><h1>${safe(s.players[s.index])}</h1></div>
+    return `${header(label)}${recipient()}
       ${s.opened ? `<section class="secret-card rg-card rg-open ${dangerTeam(role)?'rg-enemy':''}">
         <div class="rg-role-icon" aria-hidden="true">${glyph(SpyRules.info[role]?.[4]||role,30)}</div>
         <div class="rg-overline">${knows ? titles[role]+' · '+(link?'ваша ассоциация':role==='double'?'ваше слово':'секретное слово'):'Ваша роль'}</div>
@@ -138,10 +184,8 @@ window.RoundGame = (() => {
         ${banned?.length?`<div class="rg-definition rg-taboo"><small>Нельзя говорить</small><div>${banned.map(w=>`<b>${safe(w)}</b>`).join('')}</div></div>`:''}
         ${s.missions.length?`<div class="rg-definition rg-mission"><small>${glyph('layers',16)} Секретное задание</small>${safe(s.missions[s.index])}</div>`:''}
         <p>${sub}</p>${role==='detective'?detective():''}</section>`
-        : `<section class="secret-card rg-card rg-covered"><div class="rg-art" aria-hidden="true"></div>
-          <div class="rg-seal" aria-hidden="true">${glyph('lock',26)}</div>
-          <h2>Роль скрыта</h2><p>Убедитесь, что экран видите только вы.</p></section>`}
-      <div class="rg-actions">${s.opened?btn(glyph('eyeOff')+(last?(s.second?'Скрыть и продолжить':'Скрыть и начать раунд'):'Скрыть и передать'),'hide'):btn('<span>'+glyph('eye')+'Удерживайте, чтобы открыть</span>','show','primary rg-hold',`style="--hold-ms:${holdTime}ms"`)}
+        : covered()}
+      <div class="rg-actions">${s.opened?btn(glyph('eyeOff')+(last?(s.second?'Скрыть и продолжить':'Скрыть и начать раунд'):'Скрыть и передать'),'hide'):btn('<span>'+glyph('eye')+'Удерживайте, чтобы открыть</span>','show','primary rg-hold')}
       ${s.opened?'':leave}</div>`;
   }
   function remaining() { return s.deadline===null ? s.left : Math.max(0,s.deadline-Date.now()); }
@@ -164,7 +208,7 @@ window.RoundGame = (() => {
     if(!s.second&&s.redeal&&left<=s.length/2) {
       pause();s.left=Math.ceil(s.length/2);s.page='mid';feedback('time');paint();return;
     }
-    if(!left){pause();feedback('time');paint();return;}
+    if(!left){pause();feedback('time');paint(true);return;}
     const dial=document.querySelector('#rg-dial'),digit=document.querySelector('#rg-clock');
     if(dial)dial.style.setProperty('--remaining',(100*left/s.length)+'%');
     const value=clock(Math.ceil(left/1000));
@@ -172,7 +216,7 @@ window.RoundGame = (() => {
   }
   function midpoint() {
     return `<div class="rg-title"><h1>Половина раунда</h1></div>
-      <section class="rg-card"><div class="rg-radar" aria-hidden="true"><i>${glyph('amnesiac',34)}</i></div>
+      <section class="rg-card">${radar(glyph('amnesiac',38))}
         <h2>Посмотрите карточки ещё раз</h2>
         <p>Передайте телефон каждому по очереди. Амнезик получит ${s.links.length?'ассоциацию':'слово'}. Обсуждение пока на паузе.</p>
       </section><div class="rg-actions">${btn('Раздать карточки','second')}${leave}</div>`;
@@ -188,17 +232,17 @@ window.RoundGame = (() => {
           <div class="rg-dial-face"><strong id="rg-clock" role="timer" aria-live="off">${clock(seconds)}</strong>
             <span>${!left?'Время вышло':running()?'Обсуждение':'Пауза'}</span></div></div>
         <p>${!left?'Обсуждение окончено. Пора выбрать подозреваемых.':waiting?'В середине раунда у всех будет повторная раздача.':prompt}</p>`
-        :`<div class="rg-radar" aria-hidden="true"><i>${glyph('users',35)}</i></div>
+        :`${radar(s.second?glyph('users',38):portrait(s.starter))}
         <p>${waiting?'В середине обсуждения раздайте карточки ещё раз, чтобы амнезик получил подсказку.':prompt}</p>
         ${waiting?btn(glyph('layers')+'Раздать ещё раз','second','secondary'):''}`}
         <div class="rg-inline">
           ${left?btn(running()?glyph('pause',17)+'Пауза':glyph('play',17)+'Продолжить','pause','secondary'):''}
           ${btn(glyph('vote')+'Голосование','vote')}</div></section>
-      <div class="rg-actions">${s.canGuess?btn('Шпион угадывает слово','guess','secondary'):''}
+      <div class="rg-actions">${s.canGuess?btn(glyph('spy')+'Шпион угадывает слово','guess','secondary'):''}
         <div class="rg-inline">${btn('Раскрыть роли','expose','ghost')}${leave}</div></div>`;
   }
   function guess() {
-    return `<div class="rg-title"><h1>Догадка шпиона</h1><p>У команды шпионов одна попытка. Ошибка принесёт победу мирным.</p></div>
+    return `<div class="rg-title"><div class="rg-role-icon">${glyph('spy',30)}</div><h1>Догадка шпиона</h1><p>У команды шпионов одна попытка. Ошибка принесёт победу мирным.</p></div>
       <form class="panel rg-panel" id="rg-guess" autocomplete="off">
         <label for="guess-word">Какое слово загадано?</label>
         <input id="guess-word" required maxlength="250" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Слово или фраза">
@@ -208,7 +252,7 @@ window.RoundGame = (() => {
   }
   function confirm() {
     const exposure=s.page==='expose';
-    return `<section class="rg-card"><h2>${exposure?'Раскрыть все роли?':'Начать голосование?'}</h2>
+    return `<section class="rg-card"><div class="rg-role-icon">${glyph(exposure?'eye':'vote',28)}</div><h2>${exposure?'Раскрыть все роли?':'Начать голосование?'}</h2>
       <p>${exposure?'Все увидят слово и роли. Раунд завершится без начисления очков.':'Амнезик ещё ждёт вторую раздачу. Если начать голосование сейчас, повторной раздачи не будет.'}</p></section>
       <div class="rg-actions">${exposure?btn('Раскрыть без зачёта','finish'):btn('Начать голосование','early')}${btn('Вернуться к обсуждению','back','secondary')}</div>`;
   }
@@ -217,10 +261,8 @@ window.RoundGame = (() => {
   }
   function ballotCover() {
     return `${header(s.runoff?'Повторное голосование':'Тайное голосование')}
-      <div class="rg-title"><p>Передайте телефон</p><h1>${safe(s.players[s.index])}</h1></div>
-      <section class="rg-card rg-covered"><div class="rg-radar rg-voting" aria-hidden="true"><i>${glyph('vote',34)}</i></div>
-        <h2>Выбор скрыт</h2><p>Проголосуйте, пока другие не видят экран.</p></section>
-      <div class="rg-actions">${btn('Голосовать','open')}${leave}</div>`;
+      ${recipient()}${covered(true)}
+      <div class="rg-actions">${btn(glyph('vote')+'Голосовать','open')}${leave}</div>`;
   }
   function witnessPick(){
     if(s.runoff||s.index!==s.watched)return '';
@@ -235,10 +277,10 @@ window.RoundGame = (() => {
         <p><b>${safe(s.players[s.index])}</b>, выберите ${personLabel(s.needed)}${s.runoff?' из списка с равным числом голосов':''}.</p></div>
       ${witnessPick()}<div class="rg-options">${s.candidates.filter(i=>i!==s.index).map(i=>`
         <button type="button" class="rg-option" data-round="pick" data-i="${i}" aria-pressed="${s.ballot.includes(i)}">
-          <span class="rg-avatar" aria-hidden="true">${safe([...s.players[i]][0])}</span>
+          <span class="rg-avatar" aria-hidden="true">${portrait(i)}</span>
           <span>${safe(s.players[i])}</span><i aria-hidden="true">${glyph('check',15)}</i>
         </button>`).join('')}</div>
-      <div class="rg-actions rg-submit"><div id="rg-count" class="rg-count">Выбрано ${s.ballot.length} из ${s.needed}</div>${btn('Подтвердить голос','submit','primary',s.ballot.length===s.needed?'':'disabled')}</div>`;
+      <div class="rg-actions rg-submit"><div id="rg-count" class="rg-count" role="status">Выбрано ${s.ballot.length} из ${s.needed}</div>${btn('Подтвердить голос','submit','primary',s.ballot.length===s.needed?'':'disabled')}</div>`;
   }
   function selectCandidate(i) {
     if(!s.candidates.includes(i)||i===s.index)return;
@@ -306,7 +348,7 @@ window.RoundGame = (() => {
     return `<div class="rg-title"><p>Равное число голосов</p><h1>Ничья</h1></div>
       <section class="rg-card"><h2>Повторное голосование</h2>
         <p>Каждый снова выберет ${personLabel(s.needed)}. При новой ничьей ${s.reverse?'победит Знаток':s.target>=0?'победят мирные':'победят шпионы'}.</p>
-        <div class="rg-tied">${s.candidates.map(i=>`<span>${safe(s.players[i])}</span>`).join('')}</div>
+        <div class="rg-tied">${s.candidates.map(i=>`<span>${portrait(i)}${safe(s.players[i])}</span>`).join('')}</div>
       </section><div class="rg-actions">${btn('Голосовать ещё раз','runoff')}${leave}</div>`;
   }
   function finish(team, reason) {
@@ -354,9 +396,9 @@ window.RoundGame = (() => {
     feedback('end');paint();
   }
   function result() {
-    return `<div class="rg-title">${s.winners.length?'<div class="rg-win">'+glyph('trophy',35)+'</div>':''}<h1>${s.title}</h1><p>${safe(s.reason)}</p></div>
+    return `<div class="rg-title">${s.winners.length?medal('trophy'):''}<h1>${s.title}</h1><p>${safe(s.reason)}</p></div>
       <section class="panel rg-panel rg-result">
-        ${s.surprise?`<div class="rg-win">${glyph('masks',48)}</div>`:`
+        ${s.surprise?`<div class="rg-role-icon">${glyph('masks',32)}</div>`:`
           <div class="rg-overline">Секретное слово · ${safe(s.group)}</div>
           <h2 class="rg-word">${safe(s.word)}</h2>
           ${explanation(s.description)}
@@ -367,20 +409,20 @@ window.RoundGame = (() => {
         ${s.missions.length?`<details class="rg-tasks"><summary>Секретные задания</summary>
           ${s.missions.map((task,i)=>`<p><b>${safe(s.players[i])}</b><br>${safe(task)}</p>`).join('')}</details>`:''}
         <div class="rg-scoreboard">${s.ids.map(i=>`
-          <div class="rg-score">
-            <span class="rg-avatar" aria-hidden="true">${safe([...s.players[i]][0])}</span>
+          <div class="rg-score" style="--row:${Math.min(i,7)}">
+            <span class="rg-avatar" aria-hidden="true">${portrait(i)}</span>
             <div class="rg-name"><b>${safe(s.players[i])}</b>
               <small class="${dangerTeam(s.roles[i])?'rg-mark':''}">${titles[s.roles[i]]}</small></div>
             ${s.tallies?`<div class="rg-score-votes">${votesLabel(s.tallies[i])}${s.runoff&&s.candidates.includes(i)?`<small>Повтор · ${s.counts[i]}</small>`:''}</div>`:''}
             <span class="rg-point">${s.winners.includes(i)?'+1':''}</span>
           </div>`).join('')}</div></section>
-      <div class="rg-actions"><button type="button" class="primary" data-action="start">Новый раунд</button><button type="button" class="secondary" data-action="home">К настройкам</button></div>`;
+      <div class="rg-actions"><button type="button" class="primary" data-action="start">Новый раунд ${glyph('arrow')}</button><button type="button" class="secondary" data-action="home">${glyph('sliders',18)} К настройкам</button></div>`;
   }
-  function paint() {
+  function paint(refresh=false) {
     if(!s)return;
     const view=({deal,mid:midpoint,talk,guess,expose:confirm,early:confirm,cover:ballotCover,ballot,tie,result})[s.page];
     const label=s.randomId&&['deal','talk'].includes(s.page)?`<div class="rg-random">${glyph('sliders',16)} Выпало «${safe(titles[s.randomId])}»</div>`:'';
-    renderRound(`<section class="round-view rg" data-phase="${s.page}">${label}${view()}</section>`);
+    renderRound(`<section class="round-view rg${refresh?' rg-refresh':''}${s.opened?' rg-revealed':''}" data-phase="${s.page}" style="--hold-ms:${holdTime}ms">${label}${view()}</section>`);
   }
   document.addEventListener('change',e=>{
     if(!s||s.page!=='deal'||!s.opened||e.target.id!=='rg-target')return;
@@ -404,13 +446,13 @@ window.RoundGame = (() => {
       else if(action==='hide'&&s.opened){feedback('tap');nextCard();}
       else if(action==='inspect'&&s.opened&&s.roles[s.index]==='detective'&&s.checked===-1&&!s.second){
         const target=document.querySelector('#rg-target').value;
-        if(target!==''&&s.ids.includes(Number(target))&&Number(target)!==s.index){s.checked=Number(target);paint();}
+        if(target!==''&&s.ids.includes(Number(target))&&Number(target)!==s.index){s.checked=Number(target);paint(true);}
       }
     } else if(action==='second'&&(s.page==='mid'||(s.page==='talk'&&!s.length&&!s.second&&s.redeal))){
       s.index=0;s.second=true;s.opened=false;s.page='deal';paint();
     } else if(s.page==='talk') {
       tick();if(s.page!=='talk')return;
-      if(action==='pause'){running()?pause():resume();feedback('tap');paint();}
+      if(action==='pause'){running()?pause():resume();feedback('tap');paint(true);}
       else if((action==='guess'&&s.canGuess)||action==='expose')interrupt(action);
       else if(action==='vote') {
         if(!s.second&&s.redeal)interrupt('early');
@@ -438,12 +480,14 @@ window.RoundGame = (() => {
     if(!hold)return;
     clearTimeout(hold.timer);
     hold.button.classList.remove('holding');
+    hold.button.closest('.rg')?.classList.remove('rg-holding');
     hold=null;
   }
   function beginHold(button,pointer,key){
     if(hold||s?.page!=='deal'||s.opened||document.hidden||!button.isConnected)return;
     const pending=hold={button,pointer,key};
     button.classList.add('holding');
+    button.closest('.rg')?.classList.add('rg-holding');
     pending.timer=setTimeout(()=>{
       if(hold!==pending)return;
       cancelHold();

@@ -3,34 +3,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0c0e12">
+<meta name="theme-color" content="#0b0a12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Шпион — игра для компании от 3 до 30 человек на одном телефоне. Секретные слова, тайные роли и голосование.">
 <title>Шпион — игра для компании</title>
-<link rel="manifest" href="manifest.json?v=34">
-<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
-<link rel="preload" href="noir.webp" as="image">
+<link rel="manifest" href="manifest.json?v=40">
+<link rel="icon" href="icon.png?v=40"><link rel="apple-touch-icon" href="icon.png?v=40">
+<link rel="preload" href="noir.webp?v=40" as="image">
+<link rel="preload" href="Oswald_700Bold.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="Manrope_700Bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=34"><link rel="stylesheet" href="round.css?v=34">
-<script defer src="words-1.js"></script><script defer src="words-2.js"></script><script defer src="words-3.js"></script><script defer src="words-4.js"></script><script defer src="words-5.js"></script><script defer src="words-6.js"></script><script defer src="words-7.js"></script><script defer src="words-8.js"></script><script defer src="words-9.js"></script><script defer src="words-10.js"></script><script defer src="words-11.js?v=34"></script>
-<script defer src="expansion.js?v=34"></script>
-<script defer src="horror.js?v=34"></script>
-<script defer src="word-descriptions.js?v=34"></script>
-<script defer src="deck.js?v=34"></script>
-<script defer src="clues.js?v=34"></script>
-<script defer src="dealing.js?v=34"></script>
-<script defer src="rules.js?v=34"></script>
-<script defer src="alternatives.js?v=34"></script>
-<script defer src="associations.js?v=34"></script>
-<script defer src="links.js?v=34"></script>
-<script defer src="round.js?v=34"></script>
-<script defer src="game.js?v=34"></script>
+<link rel="stylesheet" href="style.css?v=40"><link rel="stylesheet" href="round.css?v=40">
+<script defer src="words-1.js"></script><script defer src="words-2.js"></script><script defer src="words-3.js"></script><script defer src="words-4.js"></script><script defer src="words-5.js"></script><script defer src="words-6.js"></script><script defer src="words-7.js"></script><script defer src="words-8.js"></script><script defer src="words-9.js"></script><script defer src="words-10.js"></script><script defer src="words-11.js?v=40"></script>
+<script defer src="expansion.js?v=40"></script>
+<script defer src="horror.js?v=40"></script>
+<script defer src="word-descriptions.js?v=40"></script>
+<script defer src="deck.js?v=40"></script>
+<script defer src="clues.js?v=40"></script>
+<script defer src="dealing.js?v=40"></script>
+<script defer src="rules.js?v=40"></script>
+<script defer src="alternatives.js?v=40"></script>
+<script defer src="associations.js?v=40"></script>
+<script defer src="links.js?v=40"></script>
+<script defer src="avatars.js?v=40"></script>
+<script defer src="round.js?v=40"></script>
+<script defer src="game.js?v=40"></script>
 </head>
 <body>
+<div id="boot" role="status" hidden>
+ <div class="ident">
+  <div class="dial" aria-hidden="true"><i></i><svg class="logo" width="48" height="44" viewBox="0 0 48 44" fill="currentColor" aria-hidden="true"><path d="M11 16.8 15 5a3 3 0 0 1 4-2l5 2 6-2a3 3 0 0 1 3.6 2l3.8 11.6Q24 14 11 16.8Z"/><path d="M.8 22Q23 13 47 22c1 .5 1 1.4 0 1.7L24 25 1 23.7Q-.4 23.4.8 22Z"/><path d="m8 26 13 1.1q3-1.6 6 0L40 26l-2.7 6.1Q29 36 26 29.8q-2-2-4 0Q19 36 11 32Z"/><path d="M5 30 18 37l4 5L8 38l2-2Zm38 0-5 6 2 2-14 4 4-5Z"/></svg></div>
+  <b>ШПИОН</b><span>Готовим словарь…</span>
+  <button type="button" class="secondary" hidden>Повторить</button>
+ </div>
+</div>
+<script>
+(()=>{
+ const boot=document.getElementById('boot'),root=document.documentElement;
+ const retry=boot.querySelector('button');
+ let waiting=true,returning=false;
+ try{
+  returning=sessionStorage.getItem('spy-ready')==='1';
+  const saved=JSON.parse(localStorage.getItem('shpion-2026-v1')||'{}');
+  if(saved?.motion===false)root.dataset.motion='off';
+  if(['violet','lime','blue','orange'].includes(saved?.theme))root.dataset.theme=saved.theme;
+ }catch{}
+ const open=()=>{if(waiting)boot.hidden=false};
+ const fail=()=>{
+  if(!waiting)return;
+  open();boot.classList.add('failed');
+  boot.querySelector('span').textContent='Не удалось загрузить игру. Проверьте соединение и попробуйте ещё раз.';
+  retry.hidden=false;retry.onclick=()=>location.reload();
+ };
+ const timeout=setTimeout(fail,18000);
+ if(returning)setTimeout(open,200);else open();
+ document.addEventListener('DOMContentLoaded',()=>{
+  clearTimeout(timeout);
+  if(!document.querySelector('#app .banner')){fail();return}
+  waiting=false;
+  try{sessionStorage.setItem('spy-ready','1')}catch{}
+  if(boot.hidden||root.dataset.motion==='off'||window.matchMedia('(prefers-reduced-motion: reduce)').matches){boot.remove();return}
+  boot.setAttribute('aria-hidden','true');
+  boot.classList.add('ready');
+  boot.addEventListener('transitionend',e=>{if(e.target===boot)boot.remove()});
+  setTimeout(()=>boot.remove(),400);
+ },{once:true});
+})();
+</script>
 <header id="header"></header>
+<div class="scene" aria-hidden="true">
+ <div class="skyline"><i class="beam"></i><i class="gleam"></i><i class="glow"></i></div>
+</div>
 <main id="app" class="wrap"><noscript>Включите JavaScript, чтобы начать игру.</noscript></main>
-<footer class="wrap">© 2026 Данил Минигалиев <span>Шпион 3.4</span></footer>
+<footer class="wrap">© 2026 Данил Минигалиев <span>Шпион 4.0</span></footer>
 <dialog id="modal" aria-labelledby="modal-heading"><div id="modal-content"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 </body></html>

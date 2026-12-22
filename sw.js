@@ -1,12 +1,12 @@
-const CACHE='shpion-v34-github';
+const CACHE='shpion-v40-github';
 const ASSETS=[
- './index.html','./style.css?v=34','./round.css?v=34','./noir.webp',
+ './index.html','./style.css?v=40','./round.css?v=40','./noir.webp?v=40',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
  ...Array.from({length:10},(_,i)=>'./words-'+(i+1)+'.js'),
- './words-11.js?v=34','./expansion.js?v=34','./horror.js?v=34','./word-descriptions.js?v=34',
- './deck.js?v=34','./clues.js?v=34','./dealing.js?v=34','./rules.js?v=34','./alternatives.js?v=34','./associations.js?v=34',
- './links.js?v=34','./round.js?v=34','./game.js?v=34',
- './icon.png','./icon-512.png','./manifest.json?v=34'
+ './words-11.js?v=40','./expansion.js?v=40','./horror.js?v=40','./word-descriptions.js?v=40',
+ './deck.js?v=40','./clues.js?v=40','./dealing.js?v=40','./rules.js?v=40','./alternatives.js?v=40','./associations.js?v=40',
+ './links.js?v=40','./avatars.js?v=40','./round.js?v=40','./game.js?v=40',
+ './icon.png?v=40','./icon-512.png?v=40','./manifest.json?v=40'
 ];
 const urls=new Set(ASSETS.map(src=>new URL(src,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil((async()=>{
