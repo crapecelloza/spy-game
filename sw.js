@@ -1,11 +1,11 @@
-const CACHE='shpion-v30-github';
+const CACHE='shpion-v31-github';
 const ASSETS=[
- './index.html','./style.css?v=30','./round.css?v=30','./noir.webp',
+ './index.html','./style.css?v=31','./round.css?v=31','./noir.webp',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
  ...Array.from({length:10},(_,i)=>'./words-'+(i+1)+'.js'),
- './words-11.js?v=30','./expansion.js?v=30','./word-descriptions.js?v=30',
- './deck.js?v=30','./round.js?v=30','./game.js?v=30',
- './icon.png','./icon-512.png','./manifest.json?v=30'
+ './words-11.js?v=31','./expansion.js?v=31','./horror.js?v=31','./word-descriptions.js?v=31',
+ './deck.js?v=31','./round.js?v=31','./game.js?v=31',
+ './icon.png','./icon-512.png','./manifest.json?v=31'
 ];
 const urls=new Set(ASSETS.map(src=>new URL(src,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil((async()=>{

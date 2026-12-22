@@ -2,7 +2,7 @@
 const WordDescriptions=(()=>{
  const key=s=>String(s??'').trim().toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ');
  const groups=window.BUILTIN_GROUPS||[], exact=new Map(), byGroup=new Map(), membership=new Map();
- for(const g of groups){if(g.id.startsWith('x')||['g19','g20','g21','g22','g23'].includes(g.id))continue;for(const w of g.words){const n=key(w);if(!membership.has(n))membership.set(n,g.id);}}
+ for(const g of groups){if(g.id.startsWith('x')||['g19','g20','g21','g22','g23','g24'].includes(g.id))continue;for(const w of g.words){const n=key(w);if(!membership.has(n))membership.set(n,g.id);}}
  const set=(words,d,id)=>{for(const w of words.split('|')){if(!w)continue;(id?byGroup:exact).set(id?id+':'+key(w):key(w),d)}};
  const defs=(id,lines)=>{for(const line of lines.trim().split('\n')){const p=line.indexOf('=');if(p>0)set(line.slice(0,p),line.slice(p+1),id)}};
  const range=(id,start,end,d)=>{const g=groups.find(g=>g.id===id);if(g)g.words.slice(start,end+1).forEach(w=>set(w,d,id));};
@@ -530,7 +530,7 @@ RimWorld=Симулятор управления колонией на друг�
  function describe(word,g){
   if(typeof g?.explain==='function')return g.explain(word);
   let n=key(word),id=typeof g==='string'?g:g?.id;
-  if(typeof g==='string'&&g.startsWith('x')){const pack=groups.find(group=>group.id===id);if(pack?.explain)return pack.explain(word);}
+  if(typeof g==='string'&&(g.startsWith('x')||g==='g24')){const pack=groups.find(group=>group.id===id);if(pack?.explain)return pack.explain(word);}
   if(g?.custom){const own=g.descriptions&&Object.prototype.hasOwnProperty.call(g.descriptions,n)?g.descriptions[n]:null;if(typeof own==='string'&&own.trim())return own.trim();id=membership.get(n)||id;if(!defaults[id])return exact.get(n)||'Авторское слово. Пояснение можно добавить в своей категории.';}
   if(id==='g19'){const [place,city]=word.split(' — ');return (describe(place,'g5').replace(/\.$/,'')+'. Город — '+city+'.');}
   if(id==='g20'){const [type,...parts]=word.split(' — '),country=parts.join(' — ');return (travel[key(type)]||'Поездка')+'. Направление — '+country+'. '+describe(country,'g8');}

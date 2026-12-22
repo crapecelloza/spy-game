@@ -66,6 +66,8 @@ if(!loaded.v3){
  if(ordinary.filter(g=>!g.id.startsWith('x')&&g.id!=='g22').every(g=>db.groups.includes(g.id)))db.groups=[...new Set([...db.groups,'g22',...newPacks.map(g=>g.id)])];
  if(Number.isFinite(loaded.minutes))db.seconds=loaded.minutes*60;
 }
+if(!loaded.horrorPackV2)db.groups=db.groups.filter(id=>id!=='g24');
+db.horrorPackV2=true;
 db.players=db.players.filter(p=>typeof p==='string').slice(0,30);
 db.custom=db.custom.filter(g=>g&&typeof g.id==='string'&&g.id.startsWith('c')&&typeof g.name==='string'&&Array.isArray(g.words)).map(g=>({...g,custom:true,words:g.words.filter(w=>typeof w==='string')}));
 const used=new Set(db.used.map(w=>loaded.v3?Deck.restore(w):normal(w)).filter(Boolean));
@@ -270,24 +272,24 @@ function library(){
  const n=Deck.size();
  return `<div class="page-head"><div><h1>Категории</h1><p>${format(n)} уникальных слов и фраз во встроенной базе</p></div>${button('new-group',icon('plus',18)+'Своя категория','primary')}</div>
  <div class="lib-tools"><label class="search">${icon('search')}<input id="group-search" placeholder="Поиск категории" aria-label="Поиск категории" value="${safe(query)}" autocomplete="off"></label>
- <div class="pills">${[['all','Все'],['picked','Выбранные'],['favorites','Избранное'],['mine','Мои']].map(([t,name])=>button('tab',name,'pill',`data-tab="${t}" aria-pressed="${activeTab===t}"`)).join('')}</div></div>
+ <div class="pills">${[['all','Все'],['adult','18+'],['picked','Выбранные'],['favorites','Избранное'],['mine','Мои']].map(([t,name])=>button('tab',name,'pill',`data-tab="${t}" aria-pressed="${activeTab===t}"`)).join('')}</div></div>
  <div class="bulk">${button('ordinary','Все обычные','text-btn')}${button('pick-favorites','Только избранные','text-btn',db.favorites.length?'':'disabled')}${button('deselect','Снять выбор','text-btn')}</div>
  <div class="groups" id="group-grid">${cards()}</div>
  <div class="sticky"><div id="lib-count">${libCount()}</div>${button('filters',icon('sliders',18)+'Фильтры','secondary')}${button('home','Готово','primary')}</div>`;
 }
 function libCount(){return `<b>Выбрано ${selected().length} из ${groups().length}</b><small>${format(available())} с учётом фильтров</small>`}
 function cards(){
- const visible=groups().filter(g=>(activeTab==='all'||activeTab==='mine'&&g.custom||activeTab==='picked'&&db.groups.includes(g.id)||activeTab==='favorites'&&db.favorites.includes(g.id))&&normal(g.name).includes(normal(query)));
+ const visible=groups().filter(g=>(activeTab==='all'||activeTab==='adult'&&g.adult||activeTab==='mine'&&g.custom||activeTab==='picked'&&db.groups.includes(g.id)||activeTab==='favorites'&&db.favorites.includes(g.id))&&normal(g.name+(g.adult?' 18+':'')+(g.id==='g24'?' расчленение хоррор ужасы':'' )).includes(normal(query))).sort((a,b)=>Number(b.id==='g24')-Number(a.id==='g24')||Number(b.adult)-Number(a.adult));
  return visible.map(g=>{
   const picked=db.groups.includes(g.id),star=db.favorites.includes(g.id),attr=`data-id="${safe(g.id)}"`;
   return `<article class="group panel ${picked?'picked':''} ${g.adult?'adult':''}">
-  <button class="group-main" data-action="group" ${attr} aria-pressed="${picked}"><span class="symbol">${safe(g.icon)}</span><span><b>${safe(g.name)}</b><small>${format(g.words.length)} слов и фраз${g.adult?' · Для взрослых':''}</small></span><i>${picked?icon('check',15):''}</i></button>
+  <button class="group-main" data-action="group" ${attr} aria-pressed="${picked}"><span class="symbol">${safe(g.icon)}</span><span><b>${safe(g.name)}</b><small>${format(g.words.length)} слов и фраз${g.adult?' · 18+':''}</small></span><i>${picked?icon('check',15):''}</i></button>
   <div>${button('view-group',g.custom?'Редактировать':'Смотреть слова','text-btn',attr)}${sym('star','star',star?'Из избранного':'В избранное',attr+' aria-pressed="'+star+'"','sym star')}</div></article>`;
  }).join('')||'<p class="empty">Нет подходящих категорий.</p>';
 }
 function refresh(){if(page==='library'){$('#group-grid').innerHTML=cards();$('#lib-count').innerHTML=libCount();$('[data-action="pick-favorites"]').disabled=!db.favorites.length}else if(page==='home')render()}
 function adultWarning(a,attr=''){
- showConfirm('Только для взрослых','В категории 18+ есть интимная лексика, алкоголь, азартные игры, смерть, расчленение и тяжёлые травмы.',a,attr,'Мне есть 18');
+ showConfirm('Только для взрослых','Категории 18+ могут содержать интимную лексику, алкоголь, темы смерти, тяжёлых травм и телесных изменений. Продолжайте только если вам уже есть 18 лет.',a,attr,'Мне есть 18');
 }
 function wordEntries(s){
  const m=new Map();
@@ -360,11 +362,11 @@ document.addEventListener('click',e=>{
   case 'start':start();break;
   case 'reset-ask':showConfirm('Сбросить счёт и историю?','Все результаты на этом устройстве будут удалены. Составы и категории сохранятся.','reset','','Сбросить');break;
   case 'reset':db.scores=[];db.history=[];save();closePanel();render();break;
-  case 'recap':if(db.history[i]?.adult&&!db.groups.includes('g23'))adultWarning('adult-recap',`data-i="${i}"`);else recap(i);break;
+  case 'recap':if(db.history[i]?.adult)adultWarning('adult-recap',`data-i="${i}"`);else recap(i);break;
   case 'adult-recap':recap(i);break;
   case 'tab':activeTab=b.dataset.tab;render();break;
   case 'deselect':case 'ordinary':case 'pick-favorites':case 'confirm-favorites':{
-   if(a==='pick-favorites'&&db.favorites.includes('g23')&&!db.groups.includes('g23')){adultWarning('confirm-favorites');break}
+   if(a==='pick-favorites'&&groups().some(g=>g.adult&&db.favorites.includes(g.id)&&!db.groups.includes(g.id))){adultWarning('confirm-favorites');break}
    db.groups=a==='deselect'?[]:a==='ordinary'?groups().filter(g=>!g.adult).map(g=>g.id):[...db.favorites];
    closePanel();save();refresh();break;
   }

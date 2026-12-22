@@ -27,6 +27,7 @@ const Deck=(()=>{
   if(typeof s!=='string')return '';
   if(s[0]===':')return s.slice(1);
   const [id,pos]=s.split('.'),g=sourceById.get(id);
+  if(id==='g23'&&pos&&parseInt(pos,36)>=132){const old=sourceById.get('g24')?.legacyAdultWords[parseInt(pos,36)-132];if(old)return key(old);}
   return g&&pos?index(g).items[parseInt(pos,36)]?.n||'':s;
  }
  const serialize=n=>refs.get(n)||':'+n;
@@ -38,7 +39,7 @@ const Deck=(()=>{
  }
  function count(groups,d='all',f='all'){
   // Expansion packs are disjoint by construction. Re-use that invariant for instant filter counts.
-  let extra=0; const shared=new Set(),cross=groups.some(g=>g.custom);
+  let extra=0; const shared=new Set(),cross=groups.some(g=>g.custom||g.id==='g24');
   for(const g of groups){
    const list=filtered(g,d,f);
    if(!cross&&g.id.startsWith('x'))extra+=list.length;
