@@ -152,10 +152,62 @@
 }
 @media (prefers-reduced-motion:no-preference) {
  .rg .rg-card,.rg .rg-panel {animation:rg-enter .2s ease-out}
- .rg .rg-open {animation:rg-reveal .23s ease-out}
  .rg .rg-radar::before {animation:rg-beacon 2.4s ease-in-out infinite}
  .rg .rg-option {transition:border-color .15s,background .15s}
  @keyframes rg-enter {from{opacity:.5;transform:translateY(4px)}}
- @keyframes rg-reveal {from{opacity:.4;transform:perspective(750px) rotateY(-12deg)}}
  @keyframes rg-beacon {50%{box-shadow:0 0 0 11px transparent}}
+}
+
+/* Private cards use the same illustrated skyline as the game lobby. */
+.rg .secret-card{isolation:isolate;position:relative;overflow:hidden;border-radius:24px;
+  box-shadow:0 15px 42px #0003,inset 0 1px 0 #ffffff08}
+.rg .secret-card.rg-covered{gap:10px;padding:0 0 27px;background:#171b20;border-color:#333942}
+.rg .rg-art{width:100%;height:clamp(128px,23vh,212px);background:url(noir.webp) 60% 48%/cover no-repeat;filter:var(--filter,none);position:relative}
+.rg .rg-art:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#171b20,transparent 36%)}
+.rg .rg-seal,.rg .rg-role-icon{position:relative;display:grid;place-items:center;
+  height:56px;width:56px;border-radius:50%;background:#222a26;color:var(--accent);border:1px solid var(--rg-tint);
+  background:var(--rg-fade)}
+.rg .rg-seal{margin:-40px auto 4px;box-shadow:0 0 0 5px #171b20;background:#202529}
+.rg .secret-card.rg-covered p{max-width:90%;padding:0 8px}
+.rg .secret-card h2{justify-content:center}
+.rg .rg-open{--ink:var(--accent);padding-block:26px;gap:14px;background:#171c21;
+  background:radial-gradient(ellipse at 50% 0%,var(--rg-fade),transparent 63%),#171b20}
+.rg .rg-open:before{content:"";width:64px;height:3px;position:absolute;top:0;left:calc(50% - 32px);border-radius:0 0 6px 6px;background:var(--ink)}
+.rg .rg-enemy{--ink:#ff9588;--rg-fade:#fd766219;--rg-tint:#80463f;border-color:var(--rg-tint)}
+.rg .rg-role-icon{margin:0 auto 2px;color:var(--ink)}
+.rg .rg-word{display:block;max-width:100%;overflow-wrap:anywhere;letter-spacing:-.03em}
+.rg .rg-open .rg-word{font-size:clamp(1.7rem,7.5vw,2.4rem);color:var(--ink)}
+.rg .rg-category{color:#c3c9d3}
+.rg .rg-open p{font-size:14px}
+.rg .rg-definition,.rg .rg-check-confirm{background:#ffffff09;border:1px solid #ffffff0d;line-height:1.45}
+.rg .rg-definition small{font-weight:700;font-size:13px}
+.rg .rg-clue small{display:flex;gap:6px;align-items:center;color:#ffb0a7}
+.rg .rg-actions button.primary,.rg .rg-panel button.primary{min-height:58px;font-size:16px;border-radius:16px}
+.rg .rg-actions button.secondary,.rg .rg-panel button.secondary,.rg .rg-actions button.ghost{min-height:50px;border-radius:15px}
+.rg .rg-inline button.primary,.rg .rg-inline button.secondary{min-height:52px;font-size:15px}
+.rg button.rg-hold{position:relative;isolation:isolate;overflow:hidden;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding-inline:12px}
+.rg .rg-hold span{display:inline-flex;align-items:center;gap:9px;justify-content:center;pointer-events:none}
+.rg button.rg-hold:active,.rg button.rg-hold:hover{transform:none;background:var(--accent)}
+.rg .rg-hold:before{position:absolute;content:"";inset:0;z-index:-1;
+  background:#10230040;transform:scaleX(0);transform-origin:left}
+.rg .rg-hold.holding:before{transform:scaleX(1);transition:transform var(--hold-ms) linear}
+.rg .rg-hold.holding{box-shadow:0 0 0 4px var(--rg-fade)}
+@media(max-height:710px){
+ .rg{margin-top:13px}
+ .rg .rg-title{margin:13px auto;gap:3px}
+ .rg .rg-art{height:clamp(90px,18vh,130px)}
+ .rg .secret-card.rg-covered{padding-bottom:18px}
+ .rg .rg-open{padding-block:18px;gap:11px}
+ .rg .rg-actions{gap:4px;margin-top:12px}
+}
+@media(max-width:375px){
+ .rg .rg-actions button.primary{font-size:15px;padding-inline:10px}
+ .rg .rg-inline button.primary,.rg .rg-inline button.secondary{font-size:14px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .rg .rg-open{animation:unseal .35s cubic-bezier(.17,.8,.24,1) both}
+ .rg .rg-open .rg-word{animation:word-enter .27s .06s ease-out both}
+ @keyframes unseal{from{opacity:.08;transform:perspective(850px) rotateY(-26deg) translateY(6px) scale(.97)}to{opacity:1;transform:none}}
+ @keyframes word-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 }

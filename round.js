@@ -39,15 +39,17 @@ window.RoundGame = (() => {
   let s=null, timer=null;
   const active = () => !!s && s.page!=='result';
   function stopTimer() { if(timer!==null)clearInterval(timer); timer=null; }
-  function destroy() { stopTimer(); s=null; }
+  function destroy() { cancelHold();stopTimer();s=null; }
   function start(options) {
     destroy();
     const players = options.players.slice();
     const n=players.length;
     const spies=Math.min(n-1,Math.max(1,Math.floor(options.spies)||1));
     const special=[...new Set(options.roles||[])].filter(code=>Object.prototype.hasOwnProperty.call(titles,code)&&code!=='spy'&&code!=='civil').slice(0,n-spies);
-    const roles=shuffle([...Array(spies).fill('spy'),...special,...Array(n-spies-special.length).fill('civil')]);
-    const length=Math.max(1,Math.round(Number(options.seconds)||300))*1000;
+    const chosen=new Set(SpyDeal.pick(players,spies,options.recent||[]));
+    const otherRoles=shuffle([...special,...Array(n-spies-special.length).fill('civil')]);
+    const roles=players.map((_,i)=>chosen.has(i)?'spy':otherRoles.pop());
+    const length=options.seconds===0?0:Math.max(1,Math.round(Number(options.seconds)||300))*1000;
     s={...options,players,n,spies,roles,ids:players.map((_,i)=>i),starter:rand(n),
       page:'deal',index:0,opened:false,checked:-1,second:false,length,left:length,
       deadline:null,resume:false,guess:null,weight:n+Number(roles.includes('judge')),tallies:null,
@@ -70,18 +72,22 @@ window.RoundGame = (() => {
     const word=alt?s.decoy:s.word,desc=alt?s.decoyDescription:s.description;
     const last=s.index===s.n-1;
     const sub=role==='amnesiac'&&s.second?'Теперь вы знаете слово. Помогите мирным найти шпионов.':hints[role];
+    const hasCategory=role==='spy'&&['easy','medium'].includes(s.spyLevel);
+    const categoryKey=v=>' '+normalized(v).replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
+    const category=hasCategory&&categoryKey(s.group).includes(categoryKey(s.word))?'Категория скрыта, чтобы не выдать слово':s.group;
     const label=s.second?'Повторная раздача':'Раздача ролей';
     return `${header(label)}<div class="rg-title"><p>${s.opened?'Ваша карточка':'Передайте телефон'}</p><h1>${safe(s.players[s.index])}</h1></div>
       ${s.opened ? `<section class="secret-card rg-card rg-open ${dangerTeam(role)?'rg-enemy':''}">
-        <div class="rg-role-icon" aria-hidden="true">${glyph(role,34)}</div>
+        <div class="rg-role-icon" aria-hidden="true">${glyph(role,30)}</div>
         <div class="rg-overline">${knows ? titles[role]+' · '+(alt?'ваше слово':'секретное слово'):'Ваша роль'}</div>
         <h2 class="rg-word">${knows?safe(word):titles[role]}</h2>
-        ${knows||role==='spy'&&s.hint?`<div class="rg-category">${safe(s.group)}</div>`:''}
-        ${knows?explanation(desc):''}
+        ${knows||hasCategory?`<div class="rg-category">${safe(category)}</div>`:''}
+        ${knows?explanation(desc):role==='spy'&&s.spyLevel==='easy'&&s.clue?`<div class="rg-definition rg-clue"><small>${glyph('bulb',16)} Косвенная подсказка</small>${safe(s.clue)}</div>`:''}
         <p>${sub}</p>${role==='detective'?detective():''}</section>`
-        : `<section class="secret-card rg-card rg-covered"><div class="rg-radar" aria-hidden="true"><i>${glyph('lock',34)}</i></div>
-          <h2>Роль скрыта</h2><p>Убедитесь, что никто не смотрит на экран.</p></section>`}
-      <div class="rg-actions">${s.opened?btn(last?(s.second?'Скрыть и продолжить':'Скрыть и начать раунд'):'Скрыть и передать','hide'):btn(glyph('eye')+'Показать мою роль','show')}
+        : `<section class="secret-card rg-card rg-covered"><div class="rg-art" aria-hidden="true"></div>
+          <div class="rg-seal" aria-hidden="true">${glyph('lock',26)}</div>
+          <h2>Роль скрыта</h2><p>Убедитесь, что экран видите только вы.</p></section>`}
+      <div class="rg-actions">${s.opened?btn(glyph('eyeOff')+(last?(s.second?'Скрыть и продолжить':'Скрыть и начать раунд'):'Скрыть и передать'),'hide'):btn('<span>'+glyph('eye')+'Удерживайте, чтобы открыть</span>','show','primary rg-hold',`style="--hold-ms:${holdTime}ms"`)}
       ${s.opened?'':leave}</div>`;
   }
   function remaining() { return s.deadline===null ? s.left : Math.max(0,s.deadline-Date.now()); }
@@ -119,13 +125,17 @@ window.RoundGame = (() => {
   }
   function talk() {
     const left=remaining(),seconds=Math.ceil(left/1000),waiting=s.roles.includes('amnesiac')&&!s.second;
+    const prompt='Задавайте вопросы друг другу, не называя секретное слово.';
     return `<div class="rg-title"><h1>${s.spies>1?'Найдите шпионов':'Найдите шпиона'}</h1>
       <p>${s.second?'Продолжайте обсуждение':'Первый вопрос задаёт'}${s.second?'':` <b>${safe(s.players[s.starter])}</b>`}</p></div>
       <section class="panel rg-panel">
-        <div id="rg-dial" class="rg-dial ${left?'':'rg-ended'}" style="--remaining:${100*left/s.length}%">
+        ${s.length?`<div id="rg-dial" class="rg-dial ${left?'':'rg-ended'}" style="--remaining:${100*left/s.length}%">
           <div class="rg-dial-face"><strong id="rg-clock" role="timer" aria-live="off">${clock(seconds)}</strong>
             <span>${!left?'Время вышло':running()?'Обсуждение':'Пауза'}</span></div></div>
-        <p>${!left?'Обсуждение окончено. Пора выбрать подозреваемых.':waiting?'В середине раунда у всех будет повторная раздача.':'Задавайте вопросы друг другу, не называя секретное слово.'}</p>
+        <p>${!left?'Обсуждение окончено. Пора выбрать подозреваемых.':waiting?'В середине раунда у всех будет повторная раздача.':prompt}</p>`
+        :`<div class="rg-radar" aria-hidden="true"><i>${glyph('users',35)}</i></div>
+        <p>${waiting?'В середине обсуждения раздайте карточки ещё раз, чтобы амнезик узнал слово.':prompt}</p>
+        ${waiting?btn(glyph('layers')+'Раздать ещё раз','second','secondary'):''}`}
         <div class="rg-inline">
           ${left?btn(running()?glyph('pause',17)+'Пауза':glyph('play',17)+'Продолжить','pause','secondary'):''}
           ${btn(glyph('vote')+'Голосование','vote')}</div></section>
@@ -273,13 +283,13 @@ window.RoundGame = (() => {
     if(!b||!active()||b.disabled||!b.isConnected)return;
     const action=b.dataset.round;
     if(s.page==='deal') {
-      if(action==='show'&&!s.opened){s.opened=true;feedback('reveal');paint();}
+      if(action==='show'&&!s.opened){toast('Удерживайте кнопку чуть дольше');}
       else if(action==='hide'&&s.opened){feedback('tap');nextCard();}
       else if(action==='inspect'&&s.opened&&s.roles[s.index]==='detective'&&s.checked===-1&&!s.second){
         const target=document.querySelector('#rg-target').value;
         if(target!==''&&s.ids.includes(Number(target))&&Number(target)!==s.index){s.checked=Number(target);paint();}
       }
-    } else if(s.page==='mid'&&action==='second'){
+    } else if(action==='second'&&(s.page==='mid'||(s.page==='talk'&&!s.length&&!s.second&&s.roles.includes('amnesiac')))){
       s.index=0;s.second=true;s.opened=false;s.page='deal';paint();
     } else if(s.page==='talk') {
       tick();if(s.page!=='talk')return;
@@ -293,17 +303,78 @@ window.RoundGame = (() => {
       s.page='talk';if(s.resume)resume();paint();
     } else if(s.page==='early'&&action==='early')startBallot();
     else if(s.page==='expose'&&action==='finish')finish('none','Раунд завершён без начисления очков.');
-    else if(s.page==='cover'&&action==='open'){s.page='ballot';paint();}
+    else if(s.page==='cover'&&action==='open'){guard();s.page='ballot';paint();}
     else if(s.page==='ballot'&&action==='pick')selectCandidate(Number(b.dataset.i));
     else if(s.page==='ballot'&&action==='submit'){feedback('tap');submitVote();}
     else if(s.page==='tie'&&action==='runoff')startBallot(true);
   });
-  function screenOff() {
+  // The only browser history entry is an opaque guard. Never store a role,
+  // word, player number or vote in a URL or history state.
+  function guard() {
+    try {
+      if(!history.state?.spyGuard)history.pushState({spyGuard:true},'');
+    }catch{} // Local viewers may not expose the History API.
+  }
+  const holdTime=550;
+  let hold=null;
+  function cancelHold(){
+    if(!hold)return;
+    clearTimeout(hold.timer);
+    hold.button.classList.remove('holding');
+    hold=null;
+  }
+  function beginHold(button,pointer,key){
+    if(hold||s?.page!=='deal'||s.opened||document.hidden||!button.isConnected)return;
+    const pending=hold={button,pointer,key};
+    button.classList.add('holding');
+    pending.timer=setTimeout(()=>{
+      if(hold!==pending)return;
+      cancelHold();
+      if(s?.page!=='deal'||s.opened||document.hidden||!button.isConnected||document.querySelector('dialog[open]'))return;
+      guard();s.opened=true;feedback('reveal');paint();
+    },holdTime);
+  }
+  const revealButton=e=>e.target.closest?.('[data-round="show"]');
+  document.addEventListener('pointerdown',e=>{
+    if(hold){cancelHold();return;}
+    const b=revealButton(e);
+    if(!b||e.button!==0||e.isPrimary===false)return;
+    e.preventDefault();
+    try{b.setPointerCapture(e.pointerId)}catch{}
+    beginHold(b,e.pointerId,null);
+  });
+  document.addEventListener('pointermove',e=>{
+    if(!hold||hold.pointer!==e.pointerId)return;
+    const r=hold.button.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)cancelHold();
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture']){
+    document.addEventListener(name,e=>{if(hold&&hold.pointer===e.pointerId)cancelHold()},true);
+  }
+  document.addEventListener('contextmenu',e=>{if(revealButton(e))e.preventDefault()});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){conceal();return;}
+    const b=revealButton(e);
+    if(!b||![' ','Enter'].includes(e.key))return;
+    e.preventDefault();
+    if(!e.repeat)beginHold(b,null,e.key);
+  });
+  document.addEventListener('keyup',e=>{if(hold&&hold.key===e.key)cancelHold()});
+  document.addEventListener('focusout',e=>{if(hold&&hold.key&&e.target===hold.button)cancelHold()});
+  function conceal() {
+    cancelHold();
     if(!s)return;
     if(s.page==='deal'&&s.opened){s.opened=false;paint();}
     else if(s.page==='ballot'){s.page='cover';paint();}
   }
-  document.addEventListener('visibilitychange',()=>document.hidden?screenOff():tick());
-  window.addEventListener('pagehide',screenOff);
-  return Object.freeze({start,destroy,active});
+  document.addEventListener('visibilitychange',()=>document.hidden?conceal():tick());
+  window.addEventListener('blur',conceal);
+  window.addEventListener('pagehide',conceal);
+  window.addEventListener('pageshow',e=>{if(e.persisted){conceal();tick()}});
+  window.addEventListener('popstate',()=>{
+    if(!s)return;
+    conceal();
+    if(!active())navigate('home');
+  });
+  return Object.freeze({start,destroy,active,conceal});
 })();

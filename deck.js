@@ -71,7 +71,7 @@ const Deck=(()=>{
   if(needDouble&&!other)return null;
   used.add(picked.n);
   const explain=w=>g.explain?.(w)||WordDescriptions.describe(w,g);
-  return {word:picked.word,description:explain(picked.word),group:g.name,decoy:other?.word,decoyDescription:other?explain(other.word):''};
+  return {word:picked.word,description:explain(picked.word),group:g.name,groupId:g.id,decoy:other?.word,decoyDescription:other?explain(other.word):''};
  }
  return {key,filtered,count,draw,serialize,restore,size,invalidate:g=>cache.delete(g)};
 })();

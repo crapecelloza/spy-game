@@ -285,3 +285,39 @@ details summary{cursor:pointer;font-weight:700}
 :root[data-card=lines] .rg .rg-covered{background:repeating-linear-gradient(130deg,#ffffff06,#ffffff06 2px,transparent 2px,transparent 10px),var(--panel)}
 @supports not (aspect-ratio:1){.rg .rg-dial{height:clamp(175px,44vw,232px)}}
 @supports not (color:color-mix(in srgb,red,blue)){.round-view.rg{--rg-fade:#2b3220;--rg-tint:#4c5838}}
+
+/* Round setup */
+.timer-tools,.duration,.level-choice{display:flex;align-items:center}
+.timer-tools{gap:14px}
+.duration{font-size:14px;min-height:44px;gap:7px;color:#c4cbd7;font-variant-numeric:tabular-nums}
+.duration:hover,.duration:focus-visible{color:var(--accent)}
+.options .stepper button{width:39px;height:39px}
+.level-picker{display:grid;gap:10px}
+.level-choice{width:100%;text-align:left;justify-content:space-between;gap:12px;padding:15px 16px;border:1px solid var(--border);background:var(--paper);border-radius:14px}
+.level-choice b{font-size:16px}
+.level-choice small{margin-top:4px;font-size:14px;color:#bac0cc}
+.level-choice i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid #6f7888}
+.level-choice:hover,.level-choice[aria-pressed=true]{border-color:var(--accent)}
+.level-choice[aria-pressed=true] b{color:var(--accent)}
+.level-choice[aria-pressed=true] i{border-color:var(--accent);background:var(--accent);color:var(--bg)}
+/* Distinguish opt-in packs from regular categories in every theme. */
+.lib-tools .pill[data-tab=adult],.adult-age{color:#ff998f;background:#341e24;border-color:#774148}
+:root .lib-tools .pill[data-tab=adult][aria-pressed=true]{background:#ff9588;color:#28090a;border-color:#ff9588}
+.adult-age{display:inline-block;font-size:11px;line-height:1.55;vertical-align:1px;padding:0 6px;border:1px solid #844448;border-radius:6px;margin-left:4px;font-weight:700}
+:root[data-theme] .group.adult{background:linear-gradient(115deg,#301c22,#20191f);border-color:#6b383d}
+:root[data-theme] .group.adult.picked{background:linear-gradient(115deg,#46262b,#261b21);border-color:#ff857a}
+.group.adult .group-main b,.group.adult .text-btn{color:#ffb4ad}
+.group.adult.picked .group-main i{color:#240805;background:#ff9588;border-color:#ff9588}
+.group.adult .text-btn,.group.adult .sym{min-height:42px}
+@media(max-width:540px){
+ .lib-tools .pills{justify-content:flex-start;gap:6px}
+ .lib-tools .pill{min-height:40px;padding:8px 9px}
+ .options .setting{min-height:54px}
+ .timer-tools{gap:11px}
+ .duration{font-size:14px}
+ .modal-body .pill{min-height:42px}
+}
+@media(max-width:380px){
+ .lib-tools .pill{font-size:12px;padding:8px 7px}
+ .setting>b,.duration{font-size:13px;gap:4px}
+}

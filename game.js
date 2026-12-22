@@ -13,7 +13,7 @@ const roleInfo={
  double:['Двойник','Получает другое слово из той же категории. Играет за мирных.'],
  mute:['Немой','Отвечает только «да» или «нет». Играет за мирных.'],
  judge:['Судья','Играет за мирных. Каждый голос судьи считается за два.'],
- amnesiac:['Амнезик','Играет за мирных. Узнаёт слово при повторной раздаче в середине раунда.']
+ amnesiac:['Амнезик','Играет за мирных. Узнаёт слово при повторной раздаче. Без таймера нажмите «Раздать ещё раз» во время обсуждения.']
 };
 const special=Object.keys(roleInfo).slice(2);
 const marks={
@@ -57,10 +57,13 @@ function icon(name,size=20){
  return '<svg class="ic ic-'+name+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
 }
 const KEY='shpion-2026-v1',built=window.BUILTIN_GROUPS,ordinary=built.filter(g=>!g.adult),newPacks=built.filter(g=>g.id.startsWith('x'));
-const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,difficulty:'easy',format:'all',roles:[],hint:false,sound:true,vibration:true,theme:'lime',card:'plain',teams:[],history:[],scores:[],used:[]};
+const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],spyLevel:'medium',sound:true,vibration:true,theme:'lime',card:'plain',teams:[],history:[],scores:[],used:[]};
 let db,loaded={};
 try{loaded=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{}
 db=Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,(Array.isArray(v)?Array.isArray(loaded[k]):typeof loaded[k]===typeof v)?loaded[k]:v]));
+// Keep existing games' timer and hint settings when upgrading from 3.1.
+if(typeof loaded.timerEnabled!=='boolean')db.timerEnabled=!!(loaded.seconds||loaded.minutes);
+if(!loaded.spyLevel&&typeof loaded.hint==='boolean')db.spyLevel=loaded.hint?'medium':'hard';
 if(!loaded.v3){
  if(!loaded.horrorPackV1)db.groups=db.groups.filter(id=>id!=='g23');
  if(ordinary.filter(g=>!g.id.startsWith('x')&&g.id!=='g22').every(g=>db.groups.includes(g.id)))db.groups=[...new Set([...db.groups,'g22',...newPacks.map(g=>g.id)])];
@@ -73,6 +76,11 @@ db.custom=db.custom.filter(g=>g&&typeof g.id==='string'&&g.id.startsWith('c')&&t
 const used=new Set(db.used.map(w=>loaded.v3?Deck.restore(w):normal(w)).filter(Boolean));
 db.v3=true;loaded=null;
 let page='home',activeTab='all',query='',toastTimer,ctx,wordPage=0,editId='',warnedSave=false;
+const spyLevels={
+ easy:['Лёгкий','Категория и косвенная подсказка'],
+ medium:['Средний','Только название категории'],
+ hard:['Сложный','Никаких подсказок']
+};
 const diffLabels={easy:'Простая',medium:'Средняя',hard:'Сложная',all:'Любая'};
 const formatLabels={all:'Слова и фразы',single:'Одно слово',phrase:'Только фразы'};
 const groups=()=>[...built,...db.custom],findGroup=id=>groups().find(g=>g.id===id);
@@ -84,6 +92,7 @@ function sanitize(){
  db.spies=Math.max(1,Math.min(maxSpies(),Math.floor(db.spies)||1));
  db.seconds=Math.max(30,Math.min(3600,Math.floor(db.seconds)||300));
  db.roles=[...new Set(db.roles)].filter(r=>special.includes(r)&&(r!=='traitor'||canTraitor())).slice(0,capacity());
+ if(!Object.prototype.hasOwnProperty.call(spyLevels,db.spyLevel))db.spyLevel='medium';
  if(!Object.prototype.hasOwnProperty.call(diffLabels,db.difficulty))db.difficulty='easy';
  if(!Object.prototype.hasOwnProperty.call(formatLabels,db.format))db.format='all';
 }
@@ -101,7 +110,7 @@ function toast(text){
  }
  notice.textContent=text;notice.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>notice.classList.remove('show'),3100)}
 function feedback(kind){
- if(db.vibration&&navigator.vibrate)try{navigator.vibrate(kind==='time'?[100,80,120]:kind==='end'?85:kind==='reveal'?32:9)}catch{}
+ if(db.vibration&&navigator.vibrate)try{navigator.vibrate(kind==='time'?[100,80,120]:kind==='end'?85:kind==='reveal'?18:9)}catch{}
  if(!db.sound)return;
  try{
   ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
@@ -150,21 +159,21 @@ function portrait(i){
  return `<span class="portrait p${style}" aria-hidden="true"><span class="face"><i></i><b></b></span></span>`;
 }
 function playerRows(){return db.players.map((p,i)=>`<div class="player-row">${portrait(i)}<input data-player="${i}" value="${safe(p)}" maxlength="30" aria-label="Имя игрока ${i+1}" placeholder="Имя игрока" autocomplete="off" spellcheck="false">${sym('edit-player','edit','Изменить имя',`data-i="${i}"`)}${sym('remove','close','Убрать игрока',`data-i="${i}"`)}</div>`).join('')}
-function stepper(k,label,val,lo,hi){
- const second=k==='time';
- return `<div class="stepper">${button('step',icon('minus',17),'',`aria-label="Уменьшить ${label}" data-key="${k}" data-dir="-1" ${val<=lo?'disabled':''}`)}${second?button('duration',clock(val),'duration','aria-label="Установить время раунда"'):`<b>${val}</b>`}${button('step',icon('plus',17),'',`aria-label="Увеличить ${label}" data-key="${k}" data-dir="1" ${val>=hi?'disabled':''}`)}</div>`;
+function spyCount(){
+ const step=(by,mark,verb,disabled)=>button('step',icon(mark,17),'',`aria-label="${verb} число шпионов" data-key="spies" data-dir="${by}" ${disabled?'disabled':''}`);
+ return `<div class="stepper">${step(-1,'minus','Уменьшить',db.spies<=1)}<b>${db.spies}</b>${step(1,'plus','Увеличить',db.spies>=maxSpies())}</div>`;
 }
 const setting=(i,label,right)=>`<div class="setting"><span>${icon(i,20)}${label}</span>${right}</div>`;
 const linkSetting=(i,label,a,val)=>`<button class="setting linked" data-action="${a}"><span>${icon(i,20)}${label}</span><b>${safe(val)}${icon('next',16)}</b></button>`;
 function rulesPanel(){
  const count=selected().length;
  return `<div class="panel-head"><h2>${icon('sliders',22)}Настройки раунда</h2></div>
- ${setting('spy','Шпионы',stepper('spies','число шпионов',db.spies,1,maxSpies()))}
- ${setting('time','Время раунда',stepper('time','время раунда',db.seconds,30,3600))}
- ${linkSetting('level','Сложность','filters',diffLabels[db.difficulty])}
+ ${setting('spy','Шпионы',spyCount())}
+ ${setting('time','Таймер',`<div class="timer-tools">${button('duration',(db.timerEnabled?clock(db.seconds):'Без лимита')+icon('down',15),'duration','aria-label="Время раунда, '+(db.timerEnabled?clock(db.seconds):'без лимита')+'"')}${switcher('timer-toggle',db.timerEnabled,'Таймер')}</div>`)}
+ ${linkSetting('level','Сложность слов','filters',diffLabels[db.difficulty])}
  ${linkSetting('grid','Категории','library',count+' из '+groups().length)}
  ${linkSetting('masks','Особые роли','roles',db.roles.length?'Выбрано '+db.roles.length:'Выкл.')}
- ${setting('bulb','Подсказка шпиону',switcher('hint',db.hint,'Показать шпиону категорию'))}`;
+ ${linkSetting('bulb','Уровень шпиона','hint',spyLevels[db.spyLevel][0])}`;
 }
 function available(){
  return Deck.count(selected(),db.difficulty,db.format);
@@ -196,7 +205,9 @@ function start(){
   show('Проверьте словарь',`<p>${available()?'Для двойника нужны два разных слова в одной из выбранных категорий.':'С текущими настройками нет доступных слов. Выберите категории или измените фильтр.'}</p><div class="btns">${button('filters','Фильтры')}${button('library','Категории','primary')}</div>`);return;
  }
  closePanel();db.players=db.players.map(p=>p.trim());db.used=Array.from(used,Deck.serialize);save();
- RoundGame.start({...chosen,players:[...db.players],spies:db.spies,hint:db.hint,seconds:db.seconds,roles:[...db.roles]});
+ const recent=db.history.slice(0,5).map(r=>Array.isArray(r?.players)&&Array.isArray(r.roles)?r.players.filter((_,i)=>r.roles[i]==='spy'):[]);
+ const clue=db.spyLevel==='easy'?SpyClues.hint(chosen.word,findGroup(chosen.groupId),chosen.description):'';
+ RoundGame.start({...chosen,players:[...db.players],spies:db.spies,recent,spyLevel:db.spyLevel,clue,seconds:db.timerEnabled?db.seconds:0,roles:[...db.roles]});
 }
 function recordRound({players,roles,winners,title,reason,word,group}){
  const entry={players:[...players],roles:[...roles],winners:[...winners],title,reason,word,group,time:Date.now(),adult:built.some(g=>g.adult&&g.name===group)};
@@ -229,8 +240,12 @@ function rolesView(){
  }).join('')}
  <div class="btns">${button('classic','Отключить все','ghost',db.roles.length?'':'disabled')}${button('close','Готово','primary')}</div>`);
 }
+function chooseSpyLevel(){
+ show('Сложность для шпиона',`<div class="level-picker">${Object.entries(spyLevels).map(([v,[label,note]])=>
+  button('spy-level',`<span><b>${label}</b><small>${note}</small></span><i>${v===db.spyLevel?icon('check',16):''}</i>`,'level-choice',`data-val="${v}" aria-pressed="${v===db.spyLevel}"`)).join('')}</div>`);
+}
 function duration(){
- show('Время раунда',`<div class="pills">${[60,180,300,600,900].map(v=>button('preset',v/60+' мин','pill',`data-i="${v}" aria-pressed="${v===db.seconds}"`)).join('')}</div>
+ show('Время раунда',`<div class="pills">${[0,60,180,300,600,900].map(v=>button('preset',v?v/60+' мин':'Без таймера','pill',`data-i="${v}" aria-pressed="${v===(db.timerEnabled?db.seconds:0)}"`)).join('')}</div>
  <form id="timer-form"><div class="inline"><label>Минуты<input type="number" inputmode="numeric" min="0" max="60" required id="mins" value="${Math.floor(db.seconds/60)}"></label><label>Секунды<input type="number" inputmode="numeric" min="0" max="59" required id="secs" value="${db.seconds%60}"></label></div><p>От 30 секунд до 60 минут.</p><button class="primary full">Установить</button></form>`);
 }
 function filters(){
@@ -261,8 +276,8 @@ function preferences(){
  ${button('close','Готово','primary full')}`);
 }
 function help(){
- show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. Выберите категории, число шпионов и время общения.</li>
- <li><b>Передавайте телефон по кругу.</b> Откройте свою карточку, запомните её и скройте. У мирных есть общее слово и пояснение. Шпион может узнать только категорию, если включена подсказка.</li>
+ show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>
+ <li><b>Передавайте телефон по кругу.</b> Удерживайте кнопку до открытия карточки, запомните роль и нажмите «Скрыть и передать». Мирные видят слово с пояснением. Шпион получает подсказки в зависимости от выбранного уровня. При сворачивании игры карточка закроется.</li>
  <li><b>Задавайте друг другу вопросы.</b> Кто-то отвечает слишком общо? Возможно, это шпион. Не произносите загаданное слово и не читайте определение. Шпион может сделать одну догадку до голосования.</li>
  <li><b>Голосуйте по очереди.</b> Выберите столько подозреваемых, сколько шпионов. Мирные побеждают, если выявлены все шпионы. При ничьей за решающие места пройдёт повторный тур. Вторая ничья оставляет победу шпионам. Каждый победитель получает очко.</li></ol>
  <details><summary>Особые роли</summary>${special.map(r=>`<p><b>${roleInfo[r][0]}.</b> ${roleInfo[r][1]}</p>`).join('')}</details>
@@ -283,7 +298,7 @@ function cards(){
  return visible.map(g=>{
   const picked=db.groups.includes(g.id),star=db.favorites.includes(g.id),attr=`data-id="${safe(g.id)}"`;
   return `<article class="group panel ${picked?'picked':''} ${g.adult?'adult':''}">
-  <button class="group-main" data-action="group" ${attr} aria-pressed="${picked}"><span class="symbol">${safe(g.icon)}</span><span><b>${safe(g.name)}</b><small>${format(g.words.length)} слов и фраз${g.adult?' · 18+':''}</small></span><i>${picked?icon('check',15):''}</i></button>
+  <button class="group-main" data-action="group" ${attr} aria-pressed="${picked}"><span class="symbol">${safe(g.icon)}</span><span><b>${safe(g.name)}</b><small>${format(g.words.length)} слов и фраз${g.adult&&g.name!=='18+'?' <span class="adult-age">18+</span>':''}</small></span><i>${picked?icon('check',15):''}</i></button>
   <div>${button('view-group',g.custom?'Редактировать':'Смотреть слова','text-btn',attr)}${sym('star','star',star?'Из избранного':'В избранное',attr+' aria-pressed="'+star+'"','sym star')}</div></article>`;
  }).join('')||'<p class="empty">Нет подходящих категорий.</p>';
 }
@@ -328,6 +343,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;
  const {action:a,id,key:k,role:r}=b.dataset,i=Number(b.dataset.i),g=findGroup(id||editId),attr=`data-id="${safe(id)}"`;
  if(a!=='sound')feedback('tap');
+ if(page==='round'&&['home','preferences','help'].includes(a))RoundGame.conceal();
  switch(a){
   case 'home':
    if(page==='round'&&RoundGame.active())showConfirm('Выйти из раунда?','Текущая игра завершится без сохранения результата.','leave','','Выйти');
@@ -347,12 +363,14 @@ document.addEventListener('click',e=>{
   case 'confirm-team':db.teams.splice(i,1);save();teams();break;
   case 'use-team':db.players=[...db.teams[i].players];save();closePanel();render();break;
   case 'step':{
-    const by=Number(b.dataset.dir);if(k==='time')db.seconds+=30*by;else db.spies+=by;
+    db.spies+=Number(b.dataset.dir);
     save();$('#options').innerHTML=rulesPanel();break;
   }
   case 'duration':duration();break;
-  case 'preset':db.seconds=i;save();closePanel();render();break;
-  case 'hint':db.hint=!db.hint;b.setAttribute('aria-checked',String(db.hint));save();if(db.hint)toast('Шпион увидит название категории');break;
+  case 'timer-toggle':db.timerEnabled=!db.timerEnabled;save();$('#options').innerHTML=rulesPanel();break;
+  case 'preset':db.timerEnabled=i>0;if(i>0)db.seconds=i;save();closePanel();render();break;
+  case 'hint':chooseSpyLevel();break;
+  case 'spy-level':db.spyLevel=b.dataset.val;save();closePanel();render();break;
   case 'roles':rolesView();break;
   case 'toggle-role':case 'classic':{
    const pos=modal.scrollTop;db.roles=a==='classic'?[]:toggle(db.roles,r);save();rolesView();render();modal.scrollTop=pos;break;
@@ -415,7 +433,7 @@ document.addEventListener('submit',e=>{
  if(f.id==='timer-form'){
   const duration=Number($('#mins').value)*60+Number($('#secs').value);
   if(duration<30||duration>3600){toast('Введите время от 00:30 до 60:00');return}
-  db.seconds=duration;save();closePanel();render();
+  db.seconds=duration;db.timerEnabled=true;save();closePanel();render();
  }
  if(f.id==='new-group'||f.id==='rename'){
   const name=$(f.id==='new-group'?'#custom-name':'#rename-name').value.trim();
