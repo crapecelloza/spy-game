@@ -347,3 +347,6 @@ details summary{cursor:pointer;font-weight:700}
 @media(max-width:760px){.rule-footer{margin-bottom:-20px}.rule-option{padding:13px 13px 0}}
 @media(max-width:375px){.rule-top{gap:7px}.rule-top b{font-size:15px}.rule-option{padding:12px 11px 0}.rule-top>.ic{display:none}.rule-tabs .pill{font-size:12px}.rule-footer button{font-size:13px;padding:9px 5px}}
 .level-choice .level-example{font-size:13px;color:var(--accent);margin-top:5px}
+.rule-option[data-rule="random"]{background:linear-gradient(115deg,#242a34,#191d25)}
+.modal-body .random-caption{font-size:14px;padding:0 4px;color:var(--text);line-height:1.45}
+.rule-lock{display:block;line-height:1.4}

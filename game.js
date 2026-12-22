@@ -47,7 +47,7 @@ function icon(name,size=20){
  return '<svg class="ic ic-'+name+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
 }
 const KEY='shpion-2026-v1',built=window.BUILTIN_GROUPS,ordinary=built.filter(g=>!g.adult),newPacks=built.filter(g=>g.id.startsWith('x'));
-const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],modes:[],spyLevel:'medium',sound:true,vibration:true,theme:'lime',card:'plain',teams:[],history:[],scores:[],used:[]};
+const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],modes:[],randomRule:false,randomPool:[],spyLevel:'medium',sound:true,vibration:true,theme:'lime',card:'plain',teams:[],history:[],scores:[],used:[]};
 let db,loaded={};
 try{loaded=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{}
 db=Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,(Array.isArray(v)?Array.isArray(loaded[k]):typeof loaded[k]===typeof v)?loaded[k]:v]));
@@ -78,7 +78,24 @@ const selected=()=>groups().filter(g=>db.groups.includes(g.id));
 const maxSpies=()=>Math.min(5,Math.max(1,Math.floor((db.players.length-1)/2)));
 const capacity=()=>Math.max(0,db.players.length-db.spies-1);
 const canTraitor=()=>db.spies+1<=Math.floor(db.players.length/2);
-function unavailable(code,modes=db.modes){
+const incompatibleWithLinks=['double','sleeper','agent','taboo','alarm'];
+function unavailable(code,modes=db.modes,roles=db.roles){
+ const enabled=[...modes,...roles];
+ let conflict;
+ if(code==='reverse')conflict=enabled.find(id=>id!=='missions');
+ else if(modes.includes('reverse')&&code!=='missions')conflict='reverse';
+ else if(code==='links')conflict=enabled.find(id=>incompatibleWithLinks.includes(id));
+ else if(modes.includes('links')&&incompatibleWithLinks.includes(code))conflict='links';
+ if(conflict)return 'Сначала отключите «'+roleInfo[conflict][0]+'».';
+ const ordinarySpies=db.spies-Number(modes.includes('sleeper')||code==='sleeper')-Number(modes.includes('agent')||code==='agent');
+ if(code==='signal'&&ordinarySpies<2){
+  if(modes.includes('agent'))return 'Отключите Двойного агента и выберите хотя бы двух шпионов.';
+  if(modes.includes('sleeper'))return 'Нужны два обычных шпиона. Со Спящим выберите хотя бы трёх шпионов.';
+  return db.players.length<5?'Нужно минимум 5 игроков и 2 шпиона.':'Выберите хотя бы двух шпионов в настройках раунда.';
+ }
+ if(code==='witness'&&ordinarySpies<1)return 'Свидетелю нужен хотя бы один обычный шпион.';
+ if(modes.includes('signal')&&ordinarySpies<2)return 'Отключите «Тайный сигнал» или добавьте ещё одного шпиона.';
+ if(roles.includes('witness')&&ordinarySpies<1)return 'Сначала отключите Свидетеля во вкладке «Особые роли».';
  if(code==='agent'){
   if(db.spies!==1)return 'Оставьте одного шпиона в настройках раунда.';
   if(modes.includes('sleeper'))return 'Сначала отключите Спящего шпиона.';
@@ -86,7 +103,7 @@ function unavailable(code,modes=db.modes){
  }
  if(code==='sleeper'){
   if(modes.includes('agent'))return 'Сначала отключите Двойного агента.';
-  if(db.roles.includes('double'))return 'Сначала отключите Двойника во вкладке «Особые роли».';
+  if(roles.includes('double'))return 'Сначала отключите Двойника во вкладке «Особые роли».';
   if(db.spies===1&&modes.includes('misinfo'))return 'Отключите «Ложную информацию» или добавьте второго шпиона.';
  }
  if(code==='misinfo'){
@@ -96,14 +113,25 @@ function unavailable(code,modes=db.modes){
  }
  if(code==='double'&&modes.includes('sleeper'))return 'Сначала отключите Спящего шпиона во вкладке «Режимы».';
  if(code==='traitor'&&!canTraitor())return 'Увеличьте число игроков или уменьшите число шпионов.';
- if(special.includes(code)&&db.roles.length>=capacity())return 'Освободите место, отключив другую роль, или добавьте игрока.';
+ if(special.includes(code)&&roles.length>=capacity())return 'Освободите место, отключив другую роль, или добавьте игрока.';
  return '';
 }
+function ruleLock(code){
+ if(!db.randomRule)return unavailable(code);
+ const reason=unavailable(code,[],[]);
+ if(!reason&&['double','sleeper'].includes(code)&&!selected().some(g=>{
+  const pool=Deck.filtered(g,db.difficulty,db.format);
+  return pool.some(e=>e.n!==pool[0].n);
+ }))return 'Нужны два разных слова в одной выбранной категории с учётом фильтров.';
+ return reason;
+}
+const possibleRules=()=>db.randomPool.filter(id=>!ruleLock(id));
 function sanitize(){
  db.spies=Math.max(1,Math.min(maxSpies(),Math.floor(db.spies)||1));
  db.seconds=Math.max(30,Math.min(3600,Math.floor(db.seconds)||300));
  db.roles=[...new Set(db.roles)].filter(r=>special.includes(r)&&(r!=='traitor'||canTraitor())).slice(0,capacity());
  if(!Object.prototype.hasOwnProperty.call(spyLevels,db.spyLevel))db.spyLevel='medium';
+ db.randomPool=[...new Set(db.randomPool)].filter(id=>modeKeys.includes(id)||special.includes(id));
  const enabled=[];
  for(const id of new Set(db.modes))if(modeKeys.includes(id)&&!unavailable(id,enabled))enabled.push(id);
  db.modes=enabled;
@@ -181,14 +209,14 @@ function spyCount(){
 const setting=(i,label,right)=>`<div class="setting"><span>${icon(i,20)}${label}</span>${right}</div>`;
 const linkSetting=(i,label,a,val)=>`<button class="setting linked" data-action="${a}"><span>${icon(i,20)}${label}</span><b>${safe(val)}${icon('next',16)}</b></button>`;
 function rulesPanel(){
- const count=selected().length;
+ const count=selected().length,reverse=!db.randomRule&&db.modes.includes('reverse');
  return `<div class="panel-head"><h2>${icon('sliders',22)}Настройки раунда</h2></div>
- ${setting('spy','Шпионы',spyCount())}
+ ${reverse?setting('lock','Знаток','<b>1 игрок</b>'):setting('spy','Шпионы',spyCount())}
  ${setting('time','Таймер',`<div class="timer-tools">${button('duration',(db.timerEnabled?clock(db.seconds):'Без лимита')+icon('down',15),'duration','aria-label="Время раунда, '+(db.timerEnabled?clock(db.seconds):'без лимита')+'"')}${switcher('timer-toggle',db.timerEnabled,'Таймер')}</div>`)}
  ${linkSetting('level','Сложность слов','filters',diffLabels[db.difficulty])}
  ${linkSetting('grid','Категории','library',count+' из '+groups().length)}
- ${linkSetting('masks','Режимы и роли','roles',totalRules()?'Включено '+totalRules():'Выкл.')}
- ${linkSetting('bulb','Уровень шпиона','hint',spyLevels[db.spyLevel][0])}`;
+ ${linkSetting('masks','Режимы и роли','roles',db.randomRule?'Случайно':totalRules()?'Включено '+totalRules():'Выкл.')}
+ ${reverse?'':linkSetting('bulb','Уровень шпиона','hint',spyLevels[db.spyLevel][0])}`;
 }
 function available(){
  return Deck.count(selected(),db.difficulty,db.format);
@@ -215,17 +243,30 @@ function checkPlayers(){
 function start(){
  let reason=checkPlayers();
  if(reason){if(page!=='home')navigate('home');$('#problem').textContent=reason;toast(reason);return}
- const modes=[...db.modes],has=id=>modes.includes(id);
- const surprise=has('chaos')&&Math.random()<0.03;
- const misleading=!surprise&&has('misinfo')&&Math.random()<0.20;
- // A surprise round uses a plausible cover for hints but never consumes a word.
- const chosen=Deck.draw(selected(),db.difficulty,db.format,surprise?new Set(used):used,db.roles.includes('double')||has('sleeper'));
+ let randomId='';
+ if(db.randomRule){
+  const pool=possibleRules();
+  if(!pool.length){
+   rolesView('modes');
+   toast('Отметьте хотя бы один доступный режим или роль для случайного выбора.');return;
+  }
+  randomId=pool[Math.floor(Math.random()*pool.length)];
+ }
+ const modes=randomId?(modeKeys.includes(randomId)?[randomId]:[]):[...db.modes];
+ const roles=randomId?(special.includes(randomId)?[randomId]:[]):[...db.roles];
+ const has=id=>modes.includes(id);
+ const roll=has('chaos')||has('alarm')?Math.random():1;
+ const surprise=has('chaos')&&roll<0.03;
+ const alarm=has('alarm')&&!surprise&&roll<(has('chaos')?0.06:0.03);
+ const misleading=!surprise&&!alarm&&has('misinfo')&&Math.random()<0.20;
+ // Only an all-spy prank has no real word. Its cover is not consumed.
+ const chosen=Deck.draw(selected(),db.difficulty,db.format,surprise?new Set(used):used,roles.includes('double')||has('sleeper'));
  if(!chosen){
   const who=has('sleeper')?'Спящего шпиона':'Двойника';
   show('Проверьте словарь',`<p>${available()?'Для '+who+' нужны два разных слова в одной из выбранных категорий.':'С текущими настройками нет доступных слов. Выберите категории или измените фильтр.'}</p><div class="btns">${button('filters','Фильтры')}${button('library','Категории','primary')}</div>`);return;
  }
  const source=findGroup(chosen.groupId);
- if(!surprise&&has('sleeper')){
+ if(!surprise&&!alarm&&has('sleeper')){
   const pool=Deck.filtered(source,db.difficulty,db.format);
   chosen.decoy=SpyAlternatives.similar(chosen.word,source,pool)||chosen.decoy;
   chosen.decoyDescription=WordDescriptions.describe(chosen.decoy,source);
@@ -238,15 +279,22 @@ function start(){
   const other=ordinary.filter(g=>normal(g.name)!==normal(chosen.group)&&!normal(g.name).includes(answer)&&!Deck.filtered(g,'all','all').some(e=>e.n===answer));
   if(other.length)spyGroup=other[Math.floor(Math.random()*other.length)].name;
  }
+ const links=has('links')&&!surprise?SpyLinks.make(chosen.word,source,chosen.description,db.players.length-db.spies):[];
+ if(!links){
+  used.delete(normal(chosen.word));
+  show('Не хватает ассоциаций','<p>Для этого слова не нашлось разных подсказок на всю компанию. Выберите другую категорию или добавьте пояснения к своим словам.</p><div class="btns">'+button('close','Закрыть')+button('library','Категории','primary')+'</div>');return;
+ }
  const taboo=has('taboo')&&!surprise?SpyAssociations.taboo(chosen.word,source,chosen.description):[];
  const alternateTaboo=taboo.length&&chosen.decoy?SpyAssociations.taboo(chosen.decoy,source,chosen.decoyDescription):[];
  if(surprise)Object.assign(chosen,{word:'',description:'',decoy:'',decoyDescription:''});
  closePanel();db.players=db.players.map(p=>p.trim());db.used=Array.from(used,Deck.serialize);save();
- const recent=db.history.filter(r=>!r?.surprise).slice(0,5).map(r=>Array.isArray(r?.players)&&Array.isArray(r.roles)?r.players.filter((_,i)=>['spy','agent','sleeper'].includes(r.roles[i])):[]);
- RoundGame.start({...chosen,players:[...db.players],spies:db.spies,recent,spyLevel:db.spyLevel,clue,trueClue,spyGroup,seconds:db.timerEnabled?db.seconds:0,roles:[...db.roles],modes,surprise,misleading,taboo,alternateTaboo});
+ const reverse=has('reverse'),tracked=reverse?['knower']:['spy','agent','sleeper'];
+ const recent=db.history.filter(r=>!r?.surprise&&!r?.alarm&&Array.isArray(r?.players)&&Array.isArray(r.roles)&&r.roles.includes('knower')===reverse)
+  .slice(0,5).map(r=>r.players.filter((_,i)=>tracked.includes(r.roles[i])));
+ RoundGame.start({...chosen,players:[...db.players],spies:db.spies,recent,spyLevel:db.spyLevel,clue,trueClue,spyGroup,seconds:db.timerEnabled?db.seconds:0,roles,modes,randomId,links,surprise,alarm,misleading,taboo,alternateTaboo});
 }
-function recordRound({players,roles,winners,title,reason,word,group,surprise=false,notes=[]}){
- const entry={players:[...players],roles:[...roles],winners:[...winners],title,reason,word,group,time:Date.now(),adult:built.some(g=>g.adult&&g.name===group),surprise,notes};
+function recordRound({players,roles,winners,title,reason,word,group,surprise=false,alarm=false,notes=[]}){
+ const entry={players:[...players],roles:[...roles],winners:[...winners],title,reason,word,group,time:Date.now(),adult:built.some(g=>g.adult&&g.name===group),surprise,alarm,notes};
  db.history=[entry,...db.history].slice(0,100);
  if(winners.length)players.forEach((name,i)=>{
   let record=db.scores.find(r=>normal(r.name)===normal(name));
@@ -270,9 +318,11 @@ function recap(i){
 }
 function ruleDetails(id,control=false,open=false){
  const [title,short,rule,example,mark]=roleInfo[id],mode=modeKeys.includes(id);
- const active=(mode?db.modes:db.roles).includes(id);
- const reason=control&&!active?unavailable(id):'';
- const toggleControl=control?switcher(mode?'toggle-mode':'toggle-role',active,title,`data-${mode?'mode':'role'}="${id}" ${reason?'disabled':''}`):'';
+ const random=id==='random';
+ const active=random?db.randomRule:(db.randomRule?db.randomPool:mode?db.modes:db.roles).includes(id);
+ const reason=control&&!random&&(!active||db.randomRule)?ruleLock(id):'';
+ const toggleControl=!control?'':random?switcher('random-rule',active,title):
+  switcher(mode?'toggle-mode':'toggle-role',active,title,`data-${mode?'mode':'role'}="${id}" ${reason&&!active?'disabled':''}`);
  return `<section class="rule-option ${control&&active?'selected-rule':''}" data-rule="${id}">
  <div class="rule-top">${icon(mark||id,20)}<b>${title}</b>${toggleControl}</div>
  <p>${short}</p>${reason?`<small class="rule-lock">${reason}</small>`:''}
@@ -285,11 +335,15 @@ function rolesView(tab=rulesTab,preserve=false){
  const opened=preserve?Array.from(mc.querySelectorAll('.rule-option details[open]'),el=>el.parentElement.dataset.rule):[];
  rulesTab=tab;
  const list=tab==='roles'?special:modeKeys;
- const tabs=[['modes','Режимы',db.modes.length],['roles','Особые роли',db.roles.length]];
- show('Режимы и роли',`<div class="rule-tabs">${tabs.map(([id,text,count])=>button('rules-tab',text+(count?' · '+count:''),'pill',`data-tab="${id}" aria-pressed="${tab===id}"`)).join('')}</div>
- ${tab==='roles'?`<p class="rule-caption">Выбрано ${db.roles.length} из ${capacity()}. В игре должен остаться хотя бы один обычный мирный.</p>`:''}
+ const checked=ids=>db.randomRule?db.randomPool.filter(id=>ids.includes(id)).length:ids===special?db.roles.length:db.modes.length;
+ const tabs=[['modes','Режимы',checked(modeKeys)],['roles','Особые роли',checked(special)]];
+ const availableCount=db.randomRule?possibleRules().length:0;
+ show('Режимы и роли',`${ruleDetails('random',true,opened.includes('random'))}
+ ${db.randomRule?`<p class="rule-caption random-caption">${db.randomPool.length?'Доступно для выбора '+availableCount+' из '+db.randomPool.length+'.':'Выберите хотя бы один режим или роль ниже.'} Выпадет один вариант. Ручные настройки сохранены.</p>`:''}
+ <div class="rule-tabs">${tabs.map(([id,text,count])=>button('rules-tab',text+(count?' · '+count:''),'pill',`data-tab="${id}" aria-pressed="${tab===id}"`)).join('')}</div>
+ ${tab==='roles'&&!db.randomRule?`<p class="rule-caption">${db.modes.includes('reverse')?'В режиме «Всё наоборот» играют Знаток и Искатели.':'Выбрано '+db.roles.length+' из '+capacity()+'. В игре должен остаться хотя бы один обычный мирный.'}</p>`:''}
  ${list.map(id=>(tab==='modes'&&id==='sleeper'?'<h3 class="rule-section">Вместо обычного шпиона</h3>':tab==='modes'&&id==='missions'?'<h3 class="rule-section">Дополнительные правила</h3>':'')+ruleDetails(id,true,opened.includes(id))).join('')}
- <div class="btns rule-footer">${button('classic','Отключить всё','ghost',totalRules()?'':'disabled')}${button('close','Готово','primary')}</div>`);
+ <div class="btns rule-footer">${button('classic','Отключить всё','ghost',db.randomRule||db.randomPool.length||totalRules()?'':'disabled')}${button('close','Готово','primary')}</div>`);
  modal.scrollTop=top;
 }
 function chooseSpyLevel(){
@@ -333,8 +387,8 @@ function help(){
  <li><b>Передавайте телефон по кругу.</b> Удерживайте кнопку до открытия карточки, запомните роль и нажмите «Скрыть и передать». Мирные видят слово с пояснением. Шпион получает подсказки в зависимости от выбранного уровня. При сворачивании игры карточка закроется.</li>
  <li><b>Задавайте друг другу вопросы.</b> Кто-то отвечает слишком общо? Возможно, это шпион. Не произносите загаданное слово и не читайте определение. Шпион может сделать одну догадку до голосования.</li>
  <li><b>Голосуйте по очереди.</b> Выберите столько подозреваемых, сколько шпионов. Мирные побеждают, если выявлены все шпионы. При ничьей за решающие места пройдёт повторный тур. В классической игре при второй ничьей побеждают шпионы. Каждый победитель получает очко.</li></ol>
- <h3>Как играть за свою роль</h3>
- ${['classic','civil','spy',...modeKeys,...special].map(id=>ruleDetails(id)).join('')}
+ <h3>Режимы и роли</h3>
+ ${['classic','civil','spy','random',...modeKeys,'knower','seeker',...special].map(id=>ruleDetails(id)).join('')}
  ${button('close','Понятно','primary full')}`);
 }
 function library(){
@@ -427,11 +481,12 @@ document.addEventListener('click',e=>{
   case 'spy-level':db.spyLevel=b.dataset.val;closePanel();save();render();break;
   case 'roles':rolesView('modes');break;
   case 'rules-tab':rolesView(b.dataset.tab);break;
+  case 'random-rule':db.randomRule=!db.randomRule;save();rolesView(rulesTab,true);render();break;
   case 'toggle-mode':case 'toggle-role':case 'classic':{
-   if(a==='classic'){db.modes=[];db.roles=[]}
+   if(a==='classic'){db.modes=[];db.roles=[];db.randomRule=false;db.randomPool=[]}
    else{
-    const code=b.dataset.mode||r,list=a==='toggle-mode'?'modes':'roles';
-    if(!db[list].includes(code)&&unavailable(code))break;
+    const code=b.dataset.mode||r,list=db.randomRule?'randomPool':a==='toggle-mode'?'modes':'roles';
+    if(!db[list].includes(code)&&ruleLock(code))break;
     db[list]=toggle(db[list],code);
    }
    save();rolesView(rulesTab,true);render();break;

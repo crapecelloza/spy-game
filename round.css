@@ -223,10 +223,17 @@
 .rg .rg-tasks summary{padding:14px 0;color:var(--accent)}
 .rg .rg-tasks p{border-top:1px solid var(--rg-line);padding:10px 0}
 .rg .rg-note{font-size:14px;color:#d4d8df;text-align:left}
-.rg .rg-open:has(.rg-mission,.rg-taboo,.rg-agent){gap:10px;padding-block:18px}
-.rg .rg-open:has(.rg-mission,.rg-taboo,.rg-agent) .rg-definition{padding:10px 13px}
-.rg .rg-open:has(.rg-mission,.rg-taboo,.rg-agent) .rg-role-icon{height:44px;width:44px}
-.rg .rg-open:has(.rg-mission,.rg-taboo,.rg-agent) .rg-role-icon svg{width:24px}
+.rg .rg-open:has(.rg-mission,.rg-taboo,.rg-agent,.rg-extra){gap:10px;padding-block:18px}
+.rg .rg-open:has(.rg-mission,.rg-taboo,.rg-agent,.rg-extra) .rg-definition{padding:10px 13px}
+.rg .rg-open:has(.rg-mission,.rg-taboo,.rg-agent,.rg-extra) .rg-role-icon{height:44px;width:44px}
+.rg .rg-open:has(.rg-mission,.rg-taboo,.rg-agent,.rg-extra) .rg-role-icon svg{width:24px}
 @media(max-width:760px){
  .rg .rg-open+.rg-actions{position:sticky;bottom:max(10px,env(safe-area-inset-bottom));box-shadow:0 15px 0 var(--bg),0 0 12px #0c0e1299;border-radius:16px;z-index:2}
 }
+.rg .rg-extra,.rg .rg-private-pick{background:var(--rg-fade,#ffffff08);border:1px solid var(--rg-tint,#414651);padding:11px 14px;border-radius:13px;font-size:14px;text-align:left}
+.rg .rg-extra small,.rg .rg-private-pick label{display:block;color:var(--accent);font-weight:700;font-size:13px;margin:0 0 4px}
+.rg .rg-witness-name{font-size:20px;line-height:1.2}
+.rg .rg-private-pick{margin:0 0 15px}
+.rg .rg-private-pick p{font-size:13px;margin-top:8px}
+.rg #rg-witness-pick{width:100%}
+.rg .rg-random{display:flex;justify-content:center;align-items:center;text-align:center;gap:8px;color:var(--accent);font-size:14px;font-weight:700;margin-bottom:12px}

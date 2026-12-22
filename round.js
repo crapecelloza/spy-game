@@ -3,6 +3,9 @@ window.RoundGame = (() => {
   'use strict';
   const titles=Object.fromEntries(Object.entries(window.SpyRules.info).map(([id,[label]])=>[id,label]));
   const hints = {
+    knower: 'Только вы знаете слово. Не выдайте себя. Если выберут другого игрока или дважды будет ничья, вы победите.',
+    seeker: 'Слово знает только Знаток. Ищите того, кто отвечает слишком уверенно. Выберите его на голосовании.',
+    witness: 'Вы за мирных. Помогите им найти шпиона, не раскрывая себя. Если он узнает вас при первом голосовании, вы останетесь без очка.',
     agent: 'Убедите остальных проголосовать за вашу цель. Если выберут кого-то другого, победят мирные.',
     civil: 'Вычислите шпионов. Не называйте слово и не читайте вслух пояснение.',
     spy: 'Слушайте ответы и постарайтесь угадать слово. Сохраняйте свою роль в тайне.',
@@ -14,6 +17,11 @@ window.RoundGame = (() => {
     judge: 'Вы за мирных. При подсчёте каждый ваш голос считается за два.',
     amnesiac: 'Вы за мирных. В середине обсуждения вы получите секретное слово.'
   };
+  const signals=[
+    'Дважды коснитесь подбородка.', 'Дважды поправьте воротник.', 'Коснитесь носа тыльной стороной ладони.',
+    'Потрите мочку уха.', 'Положите ладонь на противоположное плечо.', 'Дважды кивните и коснитесь щеки.',
+    'Проведите пальцем по брови.', 'Переплетите пальцы и положите руки на стол.', 'Коснитесь виска двумя пальцами.'
+  ];
   const normalized = value => String(value).trim().toLowerCase().replace(/ё/g, 'е')
     .replace(/[‐‑‒–—−-]/g, '-').replace(/\s*-\s*/g, '-').replace(/\s+/g,' ');
   const rand = n => Math.floor(Math.random() * n);
@@ -43,24 +51,31 @@ window.RoundGame = (() => {
     destroy();
     const players = options.players.slice();
     const n=players.length;
-    const spies=Math.min(n-1,Math.max(1,Math.floor(options.spies)||1));
-    const special=[...new Set(options.roles||[])].filter(code=>SpyRules.roles.includes(code)).slice(0,n-spies-1);
-    const modes=options.modes||[],has=id=>modes.includes(id);
+    const modes=options.modes||[],has=id=>modes.includes(id),reverse=has('reverse');
+    const spies=reverse?1:Math.min(n-1,Math.max(1,Math.floor(options.spies)||1));
+    const special=reverse?[]:[...new Set(options.roles||[])].filter(code=>SpyRules.roles.includes(code)).slice(0,n-spies-1);
     const chosen=new Set(SpyDeal.pick(players,spies,options.recent||[]));
     const otherRoles=shuffle([...special,...Array(n-spies-special.length).fill('civil')]);
-    const roles=players.map((_,i)=>chosen.has(i)?'spy':otherRoles.pop());
-    const canGuess=!has('agent')&&(!has('sleeper')||spies>1);
+    const roles=players.map((_,i)=>reverse?(chosen.has(i)?'knower':'seeker'):chosen.has(i)?'spy':otherRoles.pop());
+    const canGuess=!reverse&&!has('agent')&&(!has('sleeper')||spies>1);
     let target=-1;
     if(options.surprise)roles.fill('spy');
+    else if(options.alarm)roles.fill('civil');
     else if(has('sleeper'))roles[[...chosen][rand(spies)]]='sleeper';
     else if(has('agent')){
       roles[roles.indexOf('spy')]='agent';
       const possible=roles.map((_,i)=>i).filter(i=>roles[i]==='civil');
       target=possible[rand(possible.length)];
     }
+    // Lock all private information to the deal, including a second pass for the amnesiac.
+    const spiesInPlay=players.map((_,i)=>i).filter(i=>roles[i]==='spy');
+    const watched=roles.includes('witness')?spiesInPlay[rand(spiesInPlay.length)]:-1;
+    const signal=has('signal')&&spiesInPlay.length>=2?signals[rand(signals.length)]:'';
+    const pool=shuffle([...(options.links||[])]);
+    const links=pool.length?roles.map(role=>role==='spy'?'':pool.pop()):[];
     const missions=has('missions')?dealTasks(n,options):[];
     const length=options.seconds===0?0:Math.max(1,Math.round(Number(options.seconds)||300))*1000;
-    s={...options,players,n,spies,roles,modes,canGuess,target,missions,redeal:special.includes('amnesiac'),ids:players.map((_,i)=>i),starter:rand(n),
+    s={...options,players,n,spies,roles,modes,canGuess,reverse,watched,witnessCaught:false,signal,links,target,missions,redeal:special.includes('amnesiac'),ids:players.map((_,i)=>i),starter:rand(n),
       page:'deal',index:0,opened:false,checked:-1,second:false,length,left:length,
       deadline:null,resume:false,guess:null,weight:n+Number(roles.includes('judge')),tallies:null,
       firstLeaders:[],ballot:[],candidates:null,needed:spies,runoff:false};
@@ -86,13 +101,24 @@ window.RoundGame = (() => {
       <div><select id="rg-target"><option value="">Выберите игрока</option>${s.ids.filter(i=>i!==s.index).map(i=>`<option value="${i}">${safe(s.players[i])}</option>`).join('')}</select>
       ${btn('Проверить','inspect','secondary','disabled')}</div></div>`;
   }
+  function cardHint(role,link){
+    if(role==='amnesiac'){
+      if(!s.second)return s.links.length?'Вы за мирных. В середине обсуждения вы получите свою ассоциацию.':hints[role];
+      if(!link)return 'Теперь вы знаете слово. Помогите мирным найти шпионов.';
+    }
+    if(!link)return hints[role];
+    const basic=['civil','amnesiac'].includes(role);
+    const goal=basic?'Вычислите шпионов.':role==='traitor'?'Вы за шпионов. Отводите от них подозрения.':hints[role];
+    return goal+' У каждого своя ассоциация к общему слову. Не произносите её вслух.';
+  }
   function deal() {
     const actual=s.roles[s.index],role=actual==='sleeper'?'civil':actual;
-    const alt=role==='double'||actual==='sleeper',knows=role!=='spy'&&(role!=='amnesiac'||s.second);
+    const alt=role==='double'||actual==='sleeper',knows=role!=='spy'&&role!=='seeker'&&(role!=='amnesiac'||s.second);
+    const link=knows&&s.links[s.index];
     const banned=knows?(alt?s.alternateTaboo:s.taboo):null;
     const word=alt?s.decoy:s.word,desc=alt?s.decoyDescription:s.description;
     const last=s.index===s.n-1;
-    const sub=role==='amnesiac'&&s.second?'Теперь вы знаете слово. Помогите мирным найти шпионов.':hints[role];
+    const sub=cardHint(role,link);
     const hasCategory=role==='spy'&&['easy','medium'].includes(s.spyLevel);
     const categoryKey=v=>' '+normalized(v).replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
     const categoryName=hasCategory?s.spyGroup||s.group:s.group;
@@ -100,11 +126,14 @@ window.RoundGame = (() => {
     const label=s.second?'Повторная раздача':'Раздача ролей';
     return `${header(label)}<div class="rg-title"><p>${s.opened?'Ваша карточка':'Передайте телефон'}</p><h1>${safe(s.players[s.index])}</h1></div>
       ${s.opened ? `<section class="secret-card rg-card rg-open ${dangerTeam(role)?'rg-enemy':''}">
-        <div class="rg-role-icon" aria-hidden="true">${glyph(role==='agent'?'traitor':role,30)}</div>
-        <div class="rg-overline">${knows ? titles[role]+' · '+(role==='double'?'ваше слово':'секретное слово'):'Ваша роль'}</div>
-        <h2 class="rg-word">${knows?safe(word):titles[role]}</h2>
-        ${knows||hasCategory?`<div class="rg-category">${safe(category)}</div>`:''}
-        ${knows?explanation(desc):role==='spy'&&s.spyLevel==='easy'&&s.clue?`<div class="rg-definition rg-clue"><small>${glyph('bulb',16)} Косвенная подсказка</small>${safe(s.clue)}</div>`:''}
+        <div class="rg-role-icon" aria-hidden="true">${glyph(SpyRules.info[role]?.[4]||role,30)}</div>
+        <div class="rg-overline">${knows ? titles[role]+' · '+(link?'ваша ассоциация':role==='double'?'ваше слово':'секретное слово'):'Ваша роль'}</div>
+        <h2 class="rg-word">${knows?safe(link||word):titles[role]}</h2>
+        ${(knows&&!link)||hasCategory?`<div class="rg-category">${safe(category)}</div>`:''}
+        ${knows&&!link?explanation(desc):role==='spy'&&s.spyLevel==='easy'&&s.clue?`<div class="rg-definition rg-clue"><small>${glyph('bulb',16)} Косвенная подсказка</small>${safe(s.clue)}</div>`:''}
+        ${role==='spy'&&s.signal?`<div class="rg-extra rg-signal"><small>Тайный сигнал</small><b>${safe(s.signal)}</b> У других обычных шпионов тот же жест.</div>`:''}
+        ${role==='witness'?`<div class="rg-extra rg-witness"><small>Вы знаете шпиона</small><b class="rg-witness-name">${safe(s.players[s.watched])}</b></div>`:''}
+        ${s.index===s.watched?'<div class="rg-extra"><small>Вас видел Свидетель</small>На первом голосовании можно тайно угадать его имя и лишить его очка.</div>':''}
         ${role==='agent'?`<div class="rg-definition rg-agent"><small>Ваша цель</small><b class="rg-target-name">${safe(s.players[s.target])}</b></div>`:''}
         ${banned?.length?`<div class="rg-definition rg-taboo"><small>Нельзя говорить</small><div>${banned.map(w=>`<b>${safe(w)}</b>`).join('')}</div></div>`:''}
         ${s.missions.length?`<div class="rg-definition rg-mission"><small>${glyph('layers',16)} Секретное задание</small>${safe(s.missions[s.index])}</div>`:''}
@@ -145,13 +174,14 @@ window.RoundGame = (() => {
     return `<div class="rg-title"><h1>Половина раунда</h1></div>
       <section class="rg-card"><div class="rg-radar" aria-hidden="true"><i>${glyph('amnesiac',34)}</i></div>
         <h2>Посмотрите карточки ещё раз</h2>
-        <p>Передайте телефон каждому по очереди. Амнезик узнает слово. Обсуждение пока на паузе.</p>
+        <p>Передайте телефон каждому по очереди. Амнезик получит ${s.links.length?'ассоциацию':'слово'}. Обсуждение пока на паузе.</p>
       </section><div class="rg-actions">${btn('Раздать карточки','second')}${leave}</div>`;
   }
   function talk() {
     const left=remaining(),seconds=Math.ceil(left/1000),waiting=s.redeal&&!s.second;
-    const prompt='Задавайте вопросы друг другу, не называя секретное слово.';
-    return `<div class="rg-title"><h1>${s.spies>1?'Найдите шпионов':'Найдите шпиона'}</h1>
+    const prompt=s.reverse?'Кто из вас знает слово? Задавайте вопросы и следите, кто выдаёт себя деталями.':
+      s.links.length?'У мирных разные ассоциации к одному слову. Ищите общую тему, не зачитывая свои подсказки.':'Задавайте вопросы друг другу, не называя секретное слово.';
+    return `<div class="rg-title"><h1>${s.reverse?'Кто знает слово?':s.spies>1?'Найдите шпионов':'Найдите шпиона'}</h1>
       <p>${s.second?'Продолжайте обсуждение':'Первый вопрос задаёт'}${s.second?'':` <b>${safe(s.players[s.starter])}</b>`}</p></div>
       <section class="panel rg-panel">
         ${s.length?`<div id="rg-dial" class="rg-dial ${left?'':'rg-ended'}" style="--remaining:${100*left/s.length}%">
@@ -159,7 +189,7 @@ window.RoundGame = (() => {
             <span>${!left?'Время вышло':running()?'Обсуждение':'Пауза'}</span></div></div>
         <p>${!left?'Обсуждение окончено. Пора выбрать подозреваемых.':waiting?'В середине раунда у всех будет повторная раздача.':prompt}</p>`
         :`<div class="rg-radar" aria-hidden="true"><i>${glyph('users',35)}</i></div>
-        <p>${waiting?'В середине обсуждения раздайте карточки ещё раз, чтобы амнезик узнал слово.':prompt}</p>
+        <p>${waiting?'В середине обсуждения раздайте карточки ещё раз, чтобы амнезик получил подсказку.':prompt}</p>
         ${waiting?btn(glyph('layers')+'Раздать ещё раз','second','secondary'):''}`}
         <div class="rg-inline">
           ${left?btn(running()?glyph('pause',17)+'Пауза':glyph('play',17)+'Продолжить','pause','secondary'):''}
@@ -179,7 +209,7 @@ window.RoundGame = (() => {
   function confirm() {
     const exposure=s.page==='expose';
     return `<section class="rg-card"><h2>${exposure?'Раскрыть все роли?':'Начать голосование?'}</h2>
-      <p>${exposure?'Все увидят слово и роли. Раунд завершится без начисления очков.':'У амнезика ещё нет слова. Если начать голосование сейчас, повторной раздачи не будет.'}</p></section>
+      <p>${exposure?'Все увидят слово и роли. Раунд завершится без начисления очков.':'Амнезик ещё ждёт вторую раздачу. Если начать голосование сейчас, повторной раздачи не будет.'}</p></section>
       <div class="rg-actions">${exposure?btn('Раскрыть без зачёта','finish'):btn('Начать голосование','early')}${btn('Вернуться к обсуждению','back','secondary')}</div>`;
   }
   function interrupt(page) {
@@ -192,11 +222,18 @@ window.RoundGame = (() => {
         <h2>Выбор скрыт</h2><p>Проголосуйте, пока другие не видят экран.</p></section>
       <div class="rg-actions">${btn('Голосовать','open')}${leave}</div>`;
   }
+  function witnessPick(){
+    if(s.runoff||s.index!==s.watched)return '';
+    return `<div class="rg-investigate rg-private-pick">
+      <label for="rg-witness-pick">Кто Свидетель?</label>
+      <select id="rg-witness-pick"><option value="">Пропустить догадку</option>${s.ids.filter(i=>i!==s.index).map(i=>`<option value="${i}">${safe(s.players[i])}</option>`).join('')}</select>
+      <p>Если угадаете, Свидетель не получит очко. Ниже проголосуйте как обычно.</p></div>`;
+  }
   function ballot() {
     return `${header(s.runoff?'Повторное голосование':'Тайное голосование')}
-      <div class="rg-title"><h1>${s.needed===1?'Кто шпион?':'Кто шпионы?'}</h1>
+      <div class="rg-title"><h1>${s.reverse?'Кто Знаток?':s.needed===1?'Кто шпион?':'Кто шпионы?'}</h1>
         <p><b>${safe(s.players[s.index])}</b>, выберите ${personLabel(s.needed)}${s.runoff?' из списка с равным числом голосов':''}.</p></div>
-      <div class="rg-options">${s.candidates.filter(i=>i!==s.index).map(i=>`
+      ${witnessPick()}<div class="rg-options">${s.candidates.filter(i=>i!==s.index).map(i=>`
         <button type="button" class="rg-option" data-round="pick" data-i="${i}" aria-pressed="${s.ballot.includes(i)}">
           <span class="rg-avatar" aria-hidden="true">${safe([...s.players[i]][0])}</span>
           <span>${safe(s.players[i])}</span><i aria-hidden="true">${glyph('check',15)}</i>
@@ -222,6 +259,10 @@ window.RoundGame = (() => {
   }
   function submitVote() {
     if(s.ballot.length!==s.needed)return;
+    if(!s.runoff&&s.watched===s.index){
+      const choice=document.querySelector('#rg-witness-pick').value;
+      s.witnessCaught=choice!==''&&Number(choice)===s.roles.indexOf('witness');
+    }
     for(const i of s.ballot)s.counts[i]+=s.roles[s.index]==='judge'?2:1;
     // Keep only totals. Individual ballots are discarded before passing the phone.
     s.ballot=[];
@@ -230,7 +271,7 @@ window.RoundGame = (() => {
   }
   function decide() {
     if(!s.runoff)s.tallies=s.counts.slice();
-    if(s.surprise){finish('none','');return;}
+    if(s.surprise||s.alarm){finish('none','');return;}
     const joker=s.roles.indexOf('joker');
     if(joker>=0&&s.counts[joker]*2>s.weight){
       finish('joker','За шута подано больше половины голосов с учётом их веса.');return;
@@ -240,13 +281,19 @@ window.RoundGame = (() => {
     const certain=order.filter(i=>s.counts[i]>limit),tied=order.filter(i=>s.counts[i]===limit);
     if(certain.length+tied.length>s.needed) {
       if(s.runoff){
-        if(s.target>=0)finish('civil','Повторная ничья. Двойному агенту не удалось подставить цель.');
+        if(s.reverse)finish('knower','Дважды вышла ничья. Знаток остался нераскрытым.');
+        else if(s.target>=0)finish('civil','Повторная ничья. Двойному агенту не удалось подставить цель.');
         else finish('spy','Второе голосование снова закончилось ничьей.');
         return;
       }
       s.firstLeaders=certain;s.needed-=certain.length;s.candidates=tied;s.page='tie';paint();return;
     }
     const accused=[...s.firstLeaders,...order.slice(0,s.needed)];
+    if(s.reverse){
+      const found=s.roles[accused[0]]==='knower';
+      finish(found?'seeker':'knower',found?'Искатели вычислили Знатока.':'Большинство голосов получил Искатель. Знаток остался нераскрытым.');
+      return;
+    }
     if(s.target>=0){
       const hit=accused.includes(s.target);
       finish(hit?'spy':'civil',hit?'Компания выбрала цель Двойного агента.':'Компания выбрала другого игрока. Двойной агент не выполнил задание.');
@@ -258,22 +305,31 @@ window.RoundGame = (() => {
   function tie() {
     return `<div class="rg-title"><p>Равное число голосов</p><h1>Ничья</h1></div>
       <section class="rg-card"><h2>Повторное голосование</h2>
-        <p>Каждый снова выберет ${personLabel(s.needed)}. При новой ничьей победят ${s.target>=0?'мирные':'шпионы'}.</p>
+        <p>Каждый снова выберет ${personLabel(s.needed)}. При новой ничьей ${s.reverse?'победит Знаток':s.target>=0?'победят мирные':'победят шпионы'}.</p>
         <div class="rg-tied">${s.candidates.map(i=>`<span>${safe(s.players[i])}</span>`).join('')}</div>
       </section><div class="rg-actions">${btn('Голосовать ещё раз','runoff')}${leave}</div>`;
   }
   function finish(team, reason) {
     if(!active())return;
     pause();s.page='result';
-    s.title=({civil:'Мирные победили',spy:s.spies===1&&!s.roles.includes('traitor')?'Шпион победил':'Команда шпионов победила',joker:'Шут победил'})[team]||'Роли раскрыты';
+    s.title=({seeker:'Искатели победили',knower:'Знаток победил',civil:'Мирные победили',spy:s.spies===1&&!s.roles.includes('traitor')?'Шпион победил':'Команда шпионов победила',joker:'Шут победил'})[team]||'Роли раскрыты';
     if(s.target>=0&&team==='spy')s.title='Двойной агент победил';
     if(s.surprise){
       s.title='Все оказались шпионами!';
       team='none';reason='Сработал режим «Никому не верь». Секретного слова не было. Этот раунд без очков.';
     }
+    if(s.alarm){
+      s.title='Все оказались мирными!';
+      team='none';reason='Сработала «Ложная тревога». У каждого было одно и то же слово. Шпионов не было, очки не начисляются.';
+    }
     s.reason=reason;
     const notes=[];
-    if(!s.surprise){
+    if(s.randomId)notes.push('Выпало правило «'+titles[s.randomId]+'».');
+    if(!s.surprise&&!s.alarm){
+      if(s.watched!==-1){
+        notes.push('Свидетель знал, что '+s.players[s.watched]+' — шпион.'+(s.witnessCaught?' Шпион узнал Свидетеля. Свидетель остался без очка.':s.tallies?' Шпион не раскрыл Свидетеля.':''));
+      }
+      if(s.signal)notes.push('Тайный сигнал — «'+s.signal+'»');
       if(s.target>=0)notes.push('Цель Двойного агента — '+s.players[s.target]);
       if(s.roles.includes('sleeper'))notes.push('Слово Спящего шпиона — '+s.decoy);
       if(s.roles.includes('double'))notes.push('Слово Двойника — '+s.decoy);
@@ -287,12 +343,14 @@ window.RoundGame = (() => {
     s.notes=notes;
     s.winners=s.ids.filter(i=>{
       const role=s.roles[i];
+      if(s.reverse)return role===team;
+      if(role==='witness'&&s.witnessCaught)return false;
       if(team==='joker')return role==='joker';
       if(team==='spy')return dangerTeam(role);
       return team==='civil'&&role!=='joker'&&!dangerTeam(role);
     });
     const {players,roles,winners,title,word,group}=s;
-    recordRound({players:[...players],roles:[...roles],winners:[...winners],title,reason,word,group:s.surprise?'Никому не верь':group,surprise:!!s.surprise,notes});
+    recordRound({players:[...players],roles:[...roles],winners:[...winners],title,reason,word,group:s.surprise?'Никому не верь':group,surprise:!!s.surprise,alarm:!!s.alarm,notes});
     feedback('end');paint();
   }
   function result() {
@@ -302,8 +360,10 @@ window.RoundGame = (() => {
           <div class="rg-overline">Секретное слово · ${safe(s.group)}</div>
           <h2 class="rg-word">${safe(s.word)}</h2>
           ${explanation(s.description)}
-          ${s.notes.map(note=>`<p class="rg-note">${safe(note)}</p>`).join('')}
           ${s.guess!==null?`<p>Догадка шпиона — <b>${safe(s.guess)}</b></p>`:''}`}
+        ${s.notes.map(note=>`<p class="rg-note">${safe(note)}</p>`).join('')}
+        ${s.links.length?`<details class="rg-tasks"><summary>У кого какая ассоциация</summary>
+          ${s.links.map((link,i)=>link?`<p><b>${safe(s.players[i])}</b> · ${safe(link)}${s.roles[i]==='amnesiac'&&!s.second?' (не выдана)':''}</p>`:'').join('')}</details>`:''}
         ${s.missions.length?`<details class="rg-tasks"><summary>Секретные задания</summary>
           ${s.missions.map((task,i)=>`<p><b>${safe(s.players[i])}</b><br>${safe(task)}</p>`).join('')}</details>`:''}
         <div class="rg-scoreboard">${s.ids.map(i=>`
@@ -319,7 +379,8 @@ window.RoundGame = (() => {
   function paint() {
     if(!s)return;
     const view=({deal,mid:midpoint,talk,guess,expose:confirm,early:confirm,cover:ballotCover,ballot,tie,result})[s.page];
-    renderRound(`<section class="round-view rg" data-phase="${s.page}">${view()}</section>`);
+    const label=s.randomId&&['deal','talk'].includes(s.page)?`<div class="rg-random">${glyph('sliders',16)} Выпало «${safe(titles[s.randomId])}»</div>`:'';
+    renderRound(`<section class="round-view rg" data-phase="${s.page}">${label}${view()}</section>`);
   }
   document.addEventListener('change',e=>{
     if(!s||s.page!=='deal'||!s.opened||e.target.id!=='rg-target')return;
