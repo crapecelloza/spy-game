@@ -9,9 +9,9 @@ async function swTests(source, URLClass=URL){
   const hit={ok:true,kind:'cached'},online={ok:true,kind:'network'};
   const self={registration:{scope},addEventListener:(name,fn)=>handlers[name]=fn,
    skipWaiting:async()=>{skipped=true},clients:{claim:async()=>{claimed=true}}};
-  const cache={match:async()=>{if(mode==='match-error')throw Error('cache match');return mode==='miss'?undefined:hit},
+  const cache={match:async()=>{if(mode==='match-error')throw Error('cache match');if(mode==='stalled')return new Promise(()=>{});return mode==='miss'?undefined:hit},
    addAll:async list=>requests.push(...list)};
-  const caches={open:async name=>{cacheName=name;if(mode==='open-error')throw Error('cache open');return cache},
+  const caches={open:async name=>{cacheName=name;if(mode==='open-error')throw Error('cache open');if(mode==='open-stalled')return new Promise(()=>{});return cache},
    keys:async()=>{if(cleanup==='keys-error')throw Error('cache keys');return ['shpion-previous','unrelated',cacheName]},delete:async name=>{if(cleanup==='delete-error')throw Error('cache delete');deleted.push(name)}};
   const fetch=async()=>{calls++;if(network==='offline')throw Error('offline');if(network==='slow')return new Promise(()=>{});if(network==='bad')return {ok:false};return online};
   const RequestClass=class {constructor(url,options){this.url=url.href;this.cache=options.cache}};
@@ -56,6 +56,24 @@ async function swTests(source, URLClass=URL){
   check(x.deleted.join(',')==='shpion-previous','only obsolete game cache removed');count++;
   check(x.fire('fetch',{...x.asset,method:'POST'})===undefined,'POST ignored');
   check(x.fire('fetch',{...x.asset,url:'https://other.test/game.js'})===undefined,'external URL ignored');count++;
+ }
+ // Navigation must not wait for a stuck cache when the network is healthy.
+ for(const mode of ['stalled','open-stalled']){
+  const x=setup();x.mode(mode);
+  const pending=x.fire('fetch',x.nav);
+  let result;pending.then(v=>{result=v});
+  for(let i=0;i<30&&result===undefined;i++)await Promise.resolve();
+  check(result===x.online,mode+' must not delay online navigation');
+  check(x.calls()===1&&x.timers.size===0,mode+' timer cleared');count++;
+ }
+ // If the cache misses, do not abort a slow but working network request.
+ {
+  const x=setup();x.mode('miss');x.network('slow');
+  const pending=x.fire('fetch',x.nav);let settled=false;
+  pending.then(()=>{settled=true},()=>{settled=true});
+  for(const fn of x.timers.values())fn();
+  for(let i=0;i<30;i++)await Promise.resolve();
+  check(!settled,'slow network without fallback remains pending');count++;
  }
  // Activation must still take control when only obsolete-cache cleanup fails.
  for(const cleanup of ['keys-error','delete-error']){

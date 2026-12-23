@@ -1,4 +1,4 @@
-const CACHE='shpion-v524-cache3-github';
+const CACHE='shpion-v524-cache4-github';
 const ASSETS=[
  './index.html','./noir.webp?v=523','./poster.webp?v=523','./style.css?v=523','./round.css?v=521',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
@@ -29,13 +29,16 @@ async function cached(req){
 }
 async function navigate(req){
  const index=new URL('./index.html',self.registration.scope).href;
- const fallback=await cached(index);
- if(!fallback)return fetch(req);
+ // Start the network and cache reads concurrently. A stalled CacheStorage
+ // must not delay a healthy network response on mobile.
+ const fallback=cached(index);
+ const network=fetch(req).then(async response=>response.ok?response:(await fallback)||response,
+  async error=>{const response=await fallback;if(response)return response;throw error});
  let timeout;
  try{
-  const response=await Promise.race([fetch(req),new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),3000)})]);
-  return response?.ok?response:fallback;
- }catch{return fallback}finally{clearTimeout(timeout)}
+  return await Promise.race([network,new Promise(resolve=>{timeout=setTimeout(resolve,3000)})
+   .then(()=>fallback).then(response=>response||network)]);
+ }finally{clearTimeout(timeout)}
 }
 self.addEventListener('fetch',event=>{
  const req=event.request;
