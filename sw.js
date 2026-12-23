@@ -1,4 +1,4 @@
-const CACHE='shpion-v524-cache5-github';
+const CACHE='shpion-v524-cache6-github';
 const ASSETS=[
  './index.html','./noir.webp?v=523','./poster.webp?v=523','./style.css?v=523','./round.css?v=521',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
@@ -31,12 +31,14 @@ async function navigate(req){
  const index=new URL('./index.html',self.registration.scope).href;
  // Start the network and cache reads concurrently. A stalled CacheStorage
  // must not delay a healthy network response on mobile.
- const fallback=cached(index);
+ let timeout;
+ const deadline=new Promise(resolve=>{timeout=setTimeout(resolve,3000)});
+ // Bound the cache fallback even if the network fails first.
+ const fallback=Promise.race([cached(index),deadline]);
  const network=fetch(req).then(async response=>response.ok?response:(await fallback)||response,
   async error=>{const response=await fallback;if(response)return response;throw error});
- let timeout;
  try{
-  return await Promise.race([network,new Promise(resolve=>{timeout=setTimeout(resolve,3000)})
+  return await Promise.race([network,deadline
    .then(()=>fallback).then(response=>response||network)]);
  }finally{clearTimeout(timeout)}
 }

@@ -38,6 +38,8 @@ async function swTests(source, URLClass=URL){
   const x=setup();x.network('slow');const pending=x.fire('fetch',x.nav);
   for(let i=0;i<20&&!x.timers.size;i++)await Promise.resolve();
   check(x.timers.size===1,'navigation timeout');
+  // Allow ready cache microtasks to settle before simulating three seconds.
+  for(let i=0;i<30;i++)await Promise.resolve();
   for(const fn of x.timers.values())fn();
   check(await pending===x.hit,'slow network fallback');check(!x.timers.size,'timeout cleared');count++;
  }
@@ -81,6 +83,19 @@ async function swTests(source, URLClass=URL){
   for(let i=0;i<30&&result===undefined;i++)await Promise.resolve();
   check(result===x.online,mode+' must not delay online navigation');
   check(x.calls()===1&&x.timers.size===0,mode+' timer cleared');count++;
+ }
+ // Network failure plus stalled CacheStorage must settle after the deadline.
+ for(const mode of ['stalled','open-stalled']){
+  for(const network of ['offline','bad']){
+   const x=setup();x.mode(mode);x.network(network);
+   let outcome;
+   x.fire('fetch',x.nav).then(r=>{outcome=r},()=>{outcome='rejected'});
+   for(let i=0;i<30;i++)await Promise.resolve();
+   for(const fn of x.timers.values())fn();
+   for(let i=0;i<60&&outcome===undefined;i++)await Promise.resolve();
+   check(network==='offline'?outcome==='rejected':outcome?.ok===false,mode+' '+network+' navigation settles');
+   check(x.calls()===1&&!x.timers.size,mode+' '+network+' clears timer');count++;
+  }
  }
  // If the cache misses, do not abort a slow but working network request.
  {
