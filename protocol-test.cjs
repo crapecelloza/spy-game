@@ -22,3 +22,23 @@ for(let n=4;n<=30;n++){
  for(let i=0;i<n;i++){assert.notEqual(p.secrets[i].name,players[i]);assert.equal(p.secrets[i].lead,p.secrets[players.indexOf(p.secrets[i].name)].topic)}
 }
 console.log('Protocol compatibility and private assignment passed:',checked,'combinations');
+
+/* Regression: adding a legacy mode must be rejected in either selection order. */
+let mixed=0;
+const legacy=ctx.SpyRules.modes.filter(id=>!ids.includes(id));
+for(let n=3;n<=30;n++){
+ for(let spies=1;spies<=Math.min(5,Math.floor((n-1)/2));spies++){
+  for(const old of legacy){
+   assert.equal(issue(old,[],[],n,spies),'');
+   for(const fresh of ids){
+    assert(issue(old,[fresh],[],n,spies),old+' after '+fresh);
+    assert(issue(fresh,[old],[],n,spies),fresh+' after '+old);
+    mixed+=2;
+   }
+  }
+ }
+}
+assert.equal(issue('missions',['taboo'],[],6,1),'');
+assert.equal(issue('judge',['market'],[],6,1),'');
+assert(issue('mute',['interrogation'],[],6,1));
+console.log('Mixed-mode regression passed:',mixed,'ordered combinations');

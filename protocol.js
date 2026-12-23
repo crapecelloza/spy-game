@@ -11,13 +11,13 @@ window.SpyProtocol=(()=>{
  Object.assign(SpyRules.info,info);
  SpyRules.modes.push(...ids);
  function issue(code,modes,roles,n,spies){
-  const mods=[...new Set([...modes,...(ids.includes(code)?[code]:[])])];
+  const mods=[...new Set([...modes,...(SpyRules.modes.includes(code)?[code]:[])])];
   const rs=[...new Set([...roles,...(SpyRules.roles.includes(code)?[code]:[])])];
   const fresh=mods.filter(id=>ids.includes(id));
   if(!fresh.length)return '';
   if(n<4)return 'Для правил «Протокола хаоса» нужны хотя бы 4 игрока.';
   if(fresh.includes('shift')&&(mods.length!==1||rs.length))return 'Смена слова действует отдельно, без других режимов и особых ролей.';
-  if(mods.some(id=>!ids.includes(id)))return 'Сначала отключите прежние режимы. Правила протокола образуют отдельный набор.';
+  if(mods.some(id=>!ids.includes(id)))return ids.includes(code)?'Сначала отключите прежние режимы. Правила протокола образуют отдельный набор.':'Сначала отключите правила «Протокола хаоса». Прежние режимы с ними несовместимы.';
   if(fresh.length>2)return 'Можно включить максимум два правила протокола.';
   if(fresh.includes('market')&&fresh.includes('secrets'))return 'Выберите Чёрный рынок или Личные секреты.';
   if(fresh.includes('lastchance')&&spies!==1)return 'Для Последнего шанса нужен один шпион.';
