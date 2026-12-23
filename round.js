@@ -122,7 +122,7 @@ window.RoundGame = (() => {
     return `<section class="rg-card rg-covered ${voting?'rg-voting':'secret-card'}">
       <div class="rg-deck">
         <div class="rg-art">${engraving}<div class="rg-seal" aria-hidden="true">${voting?glyph('vote',44):logo}</div>
-          <h2>${caption}</h2></div>
+          <h2>${caption}</h2>${db.protocolLooks&&!voting?'<span class="cine-classified" aria-hidden="true">'+(s.protocol.shifted&&s.second?'КЛЮЧ ОБНОВЛЁН':'СОВЕРШЕННО СЕКРЕТНО')+'</span>':''}</div>
       </div>
       <p>${glyph('lock',15)}${voting?'Голосуйте, пока никто не видит экран. При закрытии бюллетеня неподтверждённый выбор сбрасывается.':'Убедитесь, что экран видите только вы.'}</p>
     </section>`;
@@ -173,6 +173,7 @@ window.RoundGame = (() => {
     return `${header(label)}${recipient()}
       ${s.opened ? `<section class="secret-card rg-card rg-open ${dangerTeam(role)?'rg-enemy':''}">
         <div class="rg-role-icon" aria-hidden="true">${db.protocolLooks?SpyProtocol.art(role):glyph(SpyRules.info[role]?.[4]||role,30)}</div>
+        ${db.protocolLooks?'<div class="cine-file-tab" aria-hidden="true">СЕКРЕТНОЕ ДОСЬЕ</div>':''}
         <div class="rg-overline">${knows ? titles[role]+' · '+(link?'ваша ассоциация':role==='double'?'ваше слово':'секретное слово'):'Ваша роль'}</div>
         <h2 class="rg-word">${knows?safe(link||word):titles[role]}</h2>
         ${(knows&&!link)||hasCategory?`<div class="rg-category">${safe(category)}</div>`:''}
@@ -220,10 +221,10 @@ window.RoundGame = (() => {
     if(!s.modes.includes('shift')||s.protocol.shifted)return;
     s.protocol.shifted=true;s.oldWord=s.word;s.word=s.decoy;s.description=s.decoyDescription;
     s.clue=s.shiftClue;s.trueClue=s.shiftClue;s.canGuess=true;
-    useShiftWord(s.word);
+    useShiftWord(s.word);if(db.protocolLooks)feedback('shift');
   }
   function midpoint() {
-    return `<div class="rg-title"><h1>Половина раунда</h1></div>
+    return `<div class="rg-title">${db.protocolLooks&&s.modes.includes('shift')?'<div class="cine-rekey-label" aria-hidden="true">ПРОТОКОЛ СМЕНЫ КЛЮЧА</div>':''}<h1>Половина раунда</h1></div>
       <section class="rg-card">${radar(glyph('amnesiac',38))}
         <h2>${s.modes.includes('shift')?'Секретное слово меняется':'Посмотрите карточки ещё раз'}</h2>
         <p>Передайте телефон каждому по очереди. ${s.modes.includes('shift')?'Роли сохраняются, слово обновится.':'Амнезик получит '+(s.links.length?'ассоциацию':'слово')+'.'} Обсуждение пока на паузе.</p>
@@ -238,7 +239,7 @@ window.RoundGame = (() => {
   }
   function protocolChoice(){
     const market=s.page==='market';
-    return `<section class="rg-card"><h2>${market?'Использовать приём?':'Выберите подозреваемого'}</h2><p>${market?'Отметка доступна один раз за раунд. Приём будет виден всем.':'Компания задаёт выбранному игроку три вопроса подряд. Допрос не раскрывает роль.'}</p>
+    return `<section class="rg-card">${db.protocolLooks&&!market?'<div class="cine-interrogation" aria-hidden="true"><span><i></i> REC</span><strong>ДОПРОС</strong><span>● ● ●</span></div>':''}<h2>${market?'Использовать приём?':'Выберите подозреваемого'}</h2><p>${market?'Отметка доступна один раз за раунд. Приём будет виден всем.':'Компания задаёт выбранному игроку три вопроса подряд. Допрос не раскрывает роль.'}</p>
       ${market?`<p><b>${safe(s.players[s.pendingMarket])}</b></p>`:`<label for="rg-interrogate">Игрок</label><select id="rg-interrogate">${s.players.map((name,i)=>`<option value="${i}">${safe(name)}</option>`).join('')}</select>`}
       <div class="rg-actions">${btn(market?'Подтвердить':'Начать допрос',market?'market-confirm':'interrogate-confirm')}${btn('Отмена','back','secondary')}</div></section>`;
   }
@@ -246,7 +247,7 @@ window.RoundGame = (() => {
     const left=remaining(),seconds=Math.ceil(left/1000),waiting=s.redeal&&!s.second;
     const prompt=s.reverse?'Кто из вас знает слово? Задавайте вопросы и следите, кто выдаёт себя деталями.':
       s.links.length?'У мирных разные ассоциации к одному слову. Ищите общую тему, не зачитывая свои подсказки.':'Задавайте вопросы друг другу, не называя секретное слово.';
-    return `<div class="rg-title"><h1>${s.reverse?'Кто знает слово?':s.spies>1?'Найдите шпионов':'Найдите шпиона'}</h1>
+    return `<div class="rg-title">${db.protocolLooks&&SpyCinema.levelFor(db)==='max'?'<div class="cine-camera" aria-hidden="true"><i></i> CAM 01 · ЭФИР</div>':''}<h1>${s.reverse?'Кто знает слово?':s.spies>1?'Найдите шпионов':'Найдите шпиона'}</h1>
       <p>${s.second?'Продолжайте обсуждение':'Первый вопрос задаёт'}${s.second?'':` <b>${safe(s.players[s.starter])}</b>`}</p></div>
       <section class="panel rg-panel">
         ${s.length?`<div id="rg-dial" class="rg-dial ${left?'':'rg-ended'}" style="--remaining:${100*left/s.length}%">
@@ -311,11 +312,12 @@ window.RoundGame = (() => {
     else if(s.ballot.length<s.needed)s.ballot.push(i);
     else {document.querySelector('#rg-count').textContent='Снимите отметку, чтобы изменить выбор';return;}
     document.querySelectorAll('.rg-option').forEach(b=>b.setAttribute('aria-pressed',String(s.ballot.includes(Number(b.dataset.i)))));
+    document.querySelector('.rg-options')?.classList.toggle('cine-has-selection',s.ballot.length>0);
     document.querySelector('[data-round="submit"]').disabled=s.ballot.length!==s.needed;
     document.querySelector('#rg-count').textContent='Выбрано '+s.ballot.length+' из '+s.needed;
   }
   function startBallot(runoff=false) {
-    pause();
+    pause();if(db.protocolLooks)feedback('vote');
     s.runoff=runoff;
     if(!runoff)s.candidates=[...s.ids];
     s.ballot=[];s.index=0;s.counts=Array(s.n).fill(0);
@@ -387,7 +389,7 @@ window.RoundGame = (() => {
       s.title='Все оказались мирными!';
       team='none';reason='Сработала «Ложная тревога». У каждого было одно и то же слово. Шпионов не было, очки не начисляются.';
     }
-    s.reason=reason;
+    s.reason=reason;s.outcome=team;
     const notes=[];
     if(s.randomId)notes.push('Выпало правило «'+titles[s.randomId]+'».');
     if(!s.surprise&&!s.alarm){
@@ -419,10 +421,11 @@ window.RoundGame = (() => {
     });
     const {players,roles,winners,title,word,group}=s;
     recordRound({players:[...players],roles:[...roles],winners:[...winners],title,reason,word,group:s.surprise?'Никому не верь':group,surprise:!!s.surprise,alarm:!!s.alarm,notes});
-    feedback('end');paint();
+    feedback(db.protocolLooks?(team==='civil'?'win-civil':team==='spy'?'win-spy':'end'):'end');paint();
   }
   function result() {
-    return `<div class="rg-title">${s.winners.length?medal('trophy'):''}<h1>${s.title}</h1><p>${safe(s.reason)}</p></div>
+    return `<div class="rg-title cine-outcome" data-outcome="${s.outcome}">${s.winners.length?medal('trophy'):''}
+      ${db.protocolLooks?`<div class="cine-stamp" aria-hidden="true">${s.outcome==='civil'?'ОПЕРАЦИЯ УСПЕШНА':s.outcome==='spy'?'ОПЕРАЦИЯ ПРОВАЛЕНА':'ДОСЬЕ ОТКРЫТО'}</div>`:''}<h1>${s.title}</h1><p>${safe(s.reason)}</p></div>
       <section class="panel rg-panel rg-result">
         ${s.surprise?`<div class="rg-role-icon">${glyph('masks',32)}</div>`:`
           <div class="rg-overline">Секретное слово · ${safe(s.group)}</div>
@@ -438,7 +441,7 @@ window.RoundGame = (() => {
           <div class="rg-score" style="--row:${Math.min(i,7)}">
             <span class="rg-avatar" aria-hidden="true">${db.protocolLooks?SpyProtocol.art(s.roles[i]):portrait(i)}</span>
             <div class="rg-name"><b>${safe(s.players[i])}</b>
-              <small class="${dangerTeam(s.roles[i])?'rg-mark':''}">${titles[s.roles[i]]}</small></div>
+              <small class="${dangerTeam(s.roles[i])?'rg-mark':''}">${titles[s.roles[i]]}</small>${db.protocolLooks&&undercover(s.roles[i])?'<span class="cine-exposed" aria-hidden="true">РАСКРЫТ</span>':''}</div>
             ${s.tallies?`<div class="rg-score-votes">${votesLabel(s.tallies[i])}${s.runoff&&s.candidates.includes(i)?`<small>Повтор · ${s.counts[i]}</small>`:''}</div>`:''}
             <span class="rg-point">${s.winners.includes(i)?'+1':''}</span>
           </div>`).join('')}</div></section>
@@ -449,6 +452,7 @@ window.RoundGame = (() => {
     const view=({deal,mid:midpoint,talk,guess,market:protocolChoice,interrogate:protocolChoice,expose:confirm,early:confirm,cover:ballotCover,ballot,tie,result})[s.page];
     const label=s.randomId&&['deal','talk'].includes(s.page)?`<div class="rg-random">${glyph('sliders',16)} Выпало «${safe(titles[s.randomId])}»</div>`:'';
     renderRound(`<section class="round-view rg${refresh?' rg-refresh':''}${s.opened?' rg-revealed':''}" data-phase="${s.page}" style="--hold-ms:${holdTime}ms">${label}${view()}</section>`);
+    if(db.protocolLooks)SpyCinema.decorate(document.querySelector('.rg'),s.page,s.opened,refresh,s.protocol.shifted&&s.second);
   }
   document.addEventListener('change',e=>{
     if(!s||s.page!=='deal'||!s.opened||e.target.id!=='rg-target')return;
@@ -483,7 +487,7 @@ window.RoundGame = (() => {
       else if(action==='market'&&s.protocol.moves.length){
         const i=Number(b.dataset.i);if(s.ids.includes(i)&&!s.protocol.used[i]){s.pendingMarket=i;interrupt('market');}
       }
-      else if(action==='interrogate'&&s.modes.includes('interrogation')&&s.protocol.interrogation<0)interrupt('interrogate');
+      else if(action==='interrogate'&&s.modes.includes('interrogation')&&s.protocol.interrogation<0){if(db.protocolLooks)feedback('interrogate');interrupt('interrogate');}
       else if(action==='vote') {
         if(s.modes.includes('shift')&&!s.second)return;
         if(!s.second&&s.redeal)interrupt('early');

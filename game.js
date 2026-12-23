@@ -47,7 +47,7 @@ function icon(name,size=20){
  return '<svg class="ic ic-'+name+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
 }
 const KEY='shpion-2026-v1',built=window.BUILTIN_GROUPS,ordinary=built.filter(g=>!g.adult),newPacks=built.filter(g=>g.id.startsWith('x'));
-const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],modes:[],randomRule:false,randomPool:[],protocolLooks:false,protocolPresets:[],spyLevel:'medium',sound:true,vibration:true,motion:true,avatars:[],theme:'violet',card:'plain',teams:[],history:[],scores:[],used:[]};
+const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],modes:[],randomRule:false,randomPool:[],protocolLooks:false,cinemaLevel:'minimal',protocolPresets:[],spyLevel:'medium',sound:true,vibration:true,motion:true,avatars:[],theme:'violet',card:'plain',teams:[],history:[],scores:[],used:[]};
 let db,loaded={};
 try{loaded=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{}
 db=Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,(Array.isArray(v)?Array.isArray(loaded[k]):typeof loaded[k]===typeof v)?loaded[k]:v]));
@@ -64,7 +64,9 @@ db.horrorPackV2=true;
 db.players=db.players.filter(p=>typeof p==='string').slice(0,30);
 db.custom=db.custom.filter(g=>g&&typeof g.id==='string'&&g.id.startsWith('c')&&typeof g.name==='string'&&Array.isArray(g.words)).map(g=>({...g,custom:true,words:g.words.filter(w=>typeof w==='string')}));
 const used=new Set(db.used.map(w=>loaded.v3?Deck.restore(w):normal(w)).filter(Boolean));
-db.v3=true;loaded=null;
+db.v3=true;
+if(!SpyCinema.allowed(loaded.cinemaLevel))db.cinemaLevel=db.protocolLooks?'cinematic':'minimal';
+loaded=null;
 let page='home',activeTab='all',query='',toastTimer,ctx,wordPage=0,editId='',warnedSave=false;
 const spyLevels={
  easy:['Лёгкий','Категория и косвенная подсказка'],
@@ -168,13 +170,13 @@ function toast(text){
  }
  notice.textContent=text;notice.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>notice.classList.remove('show'),3100)}
 function feedback(kind){
- if(db.vibration&&navigator.vibrate)try{navigator.vibrate(kind==='time'?[100,80,120]:kind==='end'?85:kind==='reveal'?18:9)}catch{}
+ if(db.vibration&&navigator.vibrate)try{navigator.vibrate(kind==='time'?[100,80,120]:(kind==='end'||kind.startsWith('win-'))?85:kind==='reveal'?18:9)}catch{}
  if(!db.sound)return;
  try{
   ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
   if(ctx.state==='suspended')ctx.resume().catch(()=>{});
-  const cinema=db.protocolLooks?{end:[196,294,392,587],reveal:[220,440,660],tap:[600],time:[330,495,660]}:{};
-  const notes=cinema[kind]||({time:[740,740,740],end:[440,554,660],reveal:[330,495],tap:[510]})[kind]||[510];
+  if(db.protocolLooks){SpyCinema.sound(ctx,kind);return;}
+  const notes=({time:[740,740,740],end:[440,554,660],reveal:[330,495],tap:[510]})[kind]||[510];
   notes.forEach((v,i)=>{const a=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime+i*.14,d=kind==='tap'?.035:.18;
    a.type='sine';a.frequency.value=v;gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(kind==='tap'?.025:.095,t+.008);gain.gain.exponentialRampToValueAtTime(.0001,t+d);a.connect(gain);gain.connect(ctx.destination);a.start(t);a.stop(t+d+.02);
   });
@@ -467,6 +469,7 @@ function applyDesign(){
  document.documentElement.dataset.theme=Object.prototype.hasOwnProperty.call(themes,db.theme)?db.theme:'violet';
  document.documentElement.dataset.motion=db.motion?'on':'off';
  document.documentElement.dataset.protocol=db.protocolLooks?'on':'off';
+ document.documentElement.dataset.cinema=SpyCinema.levelFor(db);
  document.documentElement.dataset.card=backs[db.card]?db.card:'plain';
 }
 function designChoices(k,options){
@@ -474,12 +477,16 @@ function designChoices(k,options){
 }
 function preferences(){
  show('Настройки приложения',`<h3>Цвет темы</h3>${designChoices('theme',themes)}<h3>Рубашка карточки</h3>${designChoices('card',backs)}
- <div class="item"><div><b>Киноэффекты 5.0</b><small>Портреты ролей, заставки и новые звуки</small></div>${switcher('protocolLooks',db.protocolLooks,'Киноэффекты 5.0')}</div>
+ <h3>Уровень эффектов</h3><div class="cine-levels">${Object.entries(SpyCinema.levels).map(([v,label])=>button('cinema-level','<b>'+label+'</b><small>'+({minimal:'Базовые переходы, привычный вид',cinematic:'Досье, расшифровка, дождь и финал',max:'Дождь, туман, VHS и расширенная анимация'})[v]+'</small>','cine-level',`data-val="${v}" aria-pressed="${v===SpyCinema.levelFor(db)}"`)).join('')}</div>
+ <p class="hint">Эффекты не влияют на роли, время или правила. Звук и движение выключаются отдельно.</p>
  <div class="item"><div><b>Анимации</b><small>${window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'Движение ограничено в настройках устройства':'Панорама города, переходы и карточки'}</small></div>${switcher('motion',db.motion,'Анимации')}</div>
  <div class="item"><div><b>Звуки</b><small>Нажатия, раздача, таймер и итог</small></div>${switcher('sound',db.sound,'Звуки')}</div>
  <div class="item"><div><b>Вибрация</b><small>${typeof navigator.vibrate==='function'?'Короткий отклик во время игры':'Недоступна в этом браузере'}</small></div>${switcher('vibration',db.vibration&&!!navigator.vibrate,'Вибрация',navigator.vibrate?'':'disabled')}</div>
  <p class="spaced">Слова из выбранных категорий повторяются только после исчерпания доступного набора.</p>
  ${button('close','Готово','primary full')}`);
+}
+function showStudio(){
+ show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.1 · Кинематографический протокол</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
 }
 function help(){
  show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. Чтобы сменить портрет, нажмите на него. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>
@@ -550,7 +557,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;
  const {action:a,id,key:k,role:r}=b.dataset,i=Number(b.dataset.i),g=findGroup(id||editId),attr=`data-id="${safe(id)}"`;
  if(a!=='sound')feedback('tap');
- if(page==='round'&&['home','preferences','help'].includes(a))RoundGame.conceal();
+ if(page==='round'&&['home','preferences','help','studio'].includes(a))RoundGame.conceal();
  switch(a){
   case 'home':
    if(page==='round'&&RoundGame.active())showConfirm('Выйти из раунда?','Текущая игра завершится без сохранения результата.','leave','','Выйти');
@@ -560,6 +567,11 @@ document.addEventListener('click',e=>{
   case 'close':closePanel();break;
   case 'help':help();break;
   case 'preferences':preferences();break;
+  case 'cinema-level':{
+   const level=b.dataset.val;if(!SpyCinema.allowed(level))break;
+   db.cinemaLevel=level;db.protocolLooks=level!=='minimal';applyDesign();save();preferences();break;
+  }
+  case 'studio':case 'studio-replay':if(db.protocolLooks)feedback('brand');showStudio();break;
   case 'design':if(k==='theme'||k==='card'){db[k]=b.dataset.val;applyDesign();save();preferences()}break;
   case 'protocolLooks':case 'motion':case 'vibration':case 'sound':
    db[a]=!db[a];applyDesign();save();if(db[a])feedback('tap');preferences();break;

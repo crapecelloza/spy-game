@@ -13,7 +13,7 @@
 <link rel="preload" href="noir.webp?v=40" as="image">
 <link rel="preload" href="Oswald_700Bold.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="Manrope_700Bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=50"><link rel="stylesheet" href="round.css?v=50">
+<link rel="stylesheet" href="style.css?v=51"><link rel="stylesheet" href="round.css?v=51">
 <script defer src="words-1.js"></script><script defer src="words-2.js"></script><script defer src="words-3.js"></script><script defer src="words-4.js"></script><script defer src="words-5.js"></script><script defer src="words-6.js"></script><script defer src="words-7.js"></script><script defer src="words-8.js"></script><script defer src="words-9.js"></script><script defer src="words-10.js"></script><script defer src="words-11.js?v=40"></script>
 <script defer src="expansion.js?v=40"></script>
 <script defer src="horror.js?v=40"></script>
@@ -27,40 +27,46 @@
 <script defer src="links.js?v=40"></script>
 <script defer src="avatars.js?v=40"></script>
 <script defer src="protocol.js?v=501"></script>
-<script defer src="round.js?v=502"></script>
-<script defer src="game.js?v=50"></script>
+<link rel="stylesheet" href="cinema.css?v=51">
+<script defer src="cinema.js?v=51"></script>
+<script defer src="round.js?v=51"></script>
+<script defer src="game.js?v=51"></script>
 </head>
 <body>
-<div id="boot" role="status" hidden>
+<div id="boot" role="region" aria-label="Загрузка игры" hidden>
  <div class="ident">
   <div class="dial" aria-hidden="true"><i></i><svg class="logo" width="48" height="44" viewBox="0 0 48 44" fill="currentColor" aria-hidden="true"><path d="M11 16.8 15 5a3 3 0 0 1 4-2l5 2 6-2a3 3 0 0 1 3.6 2l3.8 11.6Q24 14 11 16.8Z"/><path d="M.8 22Q23 13 47 22c1 .5 1 1.4 0 1.7L24 25 1 23.7Q-.4 23.4.8 22Z"/><path d="m8 26 13 1.1q3-1.6 6 0L40 26l-2.7 6.1Q29 36 26 29.8q-2-2-4 0Q19 36 11 32Z"/><path d="M5 30 18 37l4 5L8 38l2-2Zm38 0-5 6 2 2-14 4 4-5Z"/></svg></div>
-  <b>ШПИОН</b><span>Готовим словарь…</span>
-  <button type="button" class="secondary" hidden>Повторить</button>
+  <b>ШПИОН</b><span id="boot-caption" role="status">Готовим словарь…</span>
+  <button id="boot-retry" type="button" class="secondary" hidden>Повторить</button>
+  <button id="boot-skip" type="button" class="ghost">Пропустить заставку</button>
  </div>
 </div>
+<div id="boot-progress" class="wrap" role="status" hidden>Загружаем игру…</div>
 <script>
 (()=>{
  const boot=document.getElementById('boot'),root=document.documentElement;
- const retry=boot.querySelector('button');
- let waiting=true,returning=false;
+ const retry=document.getElementById('boot-retry'),skip=document.getElementById('boot-skip'),caption=document.getElementById('boot-caption'),progress=document.getElementById('boot-progress');
+ let waiting=true,returning=false,skipped=false;
+ skip.onclick=()=>{skipped=true;boot.hidden=true;progress.hidden=false};
  try{
   returning=sessionStorage.getItem('spy-ready')==='1';
   const saved=JSON.parse(localStorage.getItem('shpion-2026-v1')||'{}');
   if(saved?.protocolLooks===true){
     root.dataset.protocol='on';
-    const styles=['Перехват сигнала…','Расшифровка досье…','Установка защищённого канала…'];
-    const roll=Math.random(),variant=roll<.1?1:roll<.2?2:0;
-    boot.querySelector('span').textContent=styles[variant];
+    root.dataset.cinema=saved.cinemaLevel==='max'?'max':'cinematic';
+    const styles=['Перехват сигнала…','Расшифровка досье…','Установка защищённого канала…','Протокол Ω · сигнал неизвестен'];
+    const roll=Math.random(),variant=roll<.01?3:roll<.105?1:roll<.20?2:0;
+    caption.textContent=styles[variant];
     boot.dataset.variant=String(variant);
   }
   if(saved?.motion===false)root.dataset.motion='off';
   if(['violet','lime','blue','orange'].includes(saved?.theme))root.dataset.theme=saved.theme;
  }catch{}
- const open=()=>{if(waiting)boot.hidden=false};
+ const open=()=>{if(waiting&&!skipped)boot.hidden=false};
  const fail=()=>{
   if(!waiting)return;
-  open();boot.classList.add('failed');
-  boot.querySelector('span').textContent='Не удалось загрузить игру. Проверьте соединение и попробуйте ещё раз.';
+  progress.hidden=true;boot.hidden=false;boot.classList.add('failed');skip.hidden=true;
+  caption.textContent='Не удалось загрузить игру. Проверьте соединение и попробуйте ещё раз.';
   retry.hidden=false;retry.onclick=()=>location.reload();
  };
  const timeout=setTimeout(fail,18000);
@@ -68,7 +74,7 @@
  document.addEventListener('DOMContentLoaded',()=>{
   clearTimeout(timeout);
   if(!document.querySelector('#app .banner')){fail();return}
-  waiting=false;
+  waiting=false;progress.remove();
   try{sessionStorage.setItem('spy-ready','1')}catch{}
   if(boot.hidden||root.dataset.motion==='off'||window.matchMedia('(prefers-reduced-motion: reduce)').matches){boot.remove();return}
   boot.setAttribute('aria-hidden','true');
@@ -81,9 +87,10 @@
 <header id="header"></header>
 <div class="scene" aria-hidden="true">
  <div class="skyline"><i class="beam"></i><i class="gleam"></i><i class="glow"></i></div>
+ <div class="cine-rain"></div><div class="cine-fog"></div><div class="cine-vhs"></div>
 </div>
 <main id="app" class="wrap"><noscript>Включите JavaScript, чтобы начать игру.</noscript></main>
-<footer class="wrap">© 2026 Obsidian Software Works <span>Шпион 5.0.2</span></footer>
+<footer class="wrap"><button type="button" class="cine-brand" data-action="studio" aria-label="Об Obsidian Software Works"><span class="cine-monogram" aria-hidden="true"><i></i><b>OSW</b></span><span>© 2026 Obsidian Software Works</span></button><span>Шпион 5.1</span></footer>
 <dialog id="modal" aria-labelledby="modal-heading"><div id="modal-content"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 </body></html>
