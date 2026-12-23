@@ -303,7 +303,7 @@ window.RoundGame = (() => {
           <span class="rg-avatar" aria-hidden="true">${portrait(i)}</span>
           <span>${safe(s.players[i])}</span><i aria-hidden="true">${glyph('check',15)}</i>
         </button>`).join('')}</div>
-      <div class="rg-actions rg-submit"><div id="rg-count" class="rg-count" role="status">Выбрано ${s.ballot.length} из ${s.needed}</div>${btn('Подтвердить голос','submit','primary',s.ballot.length===s.needed?'':'disabled')}</div>`;
+      <div class="rg-actions rg-submit"><div id="rg-count" class="rg-count" role="status">Выбрано ${s.ballot.length} из ${s.needed}</div>${btn('Подтвердить голос','submit','primary',s.ballot.length===s.needed?'':'disabled')}${btn('Скрыть бюллетень','conceal-ballot','secondary')}</div>`;
   }
   function selectCandidate(i) {
     if(!s.candidates.includes(i)||i===s.index)return;
@@ -513,7 +513,8 @@ window.RoundGame = (() => {
       s.page='talk';if(s.resume)resume();paint();
     } else if(s.page==='early'&&action==='early')startBallot();
     else if(s.page==='expose'&&action==='finish')finish('none','Раунд завершён без начисления очков.');
-    else if(s.page==='cover'&&action==='open'){guard();s.page='ballot';paint();}
+    else if(s.page==='cover'&&action==='open'&&!document.hidden&&!document.querySelector('dialog[open]')){guard();s.page='ballot';paint();}
+    else if(s.page==='ballot'&&action==='conceal-ballot'){conceal();}
     else if(s.page==='ballot'&&action==='pick')selectCandidate(Number(b.dataset.i));
     else if(s.page==='ballot'&&action==='submit'){feedback('tap');submitVote();}
     else if(s.page==='tie'&&action==='runoff')startBallot(true);

@@ -1,11 +1,11 @@
-const CACHE='shpion-v523-github';
+const CACHE='shpion-v524-github';
 const ASSETS=[
  './index.html','./noir.webp?v=523','./poster.webp?v=523','./style.css?v=523','./round.css?v=521',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
  ...Array.from({length:10},(_,i)=>'./words-'+(i+1)+'.js'),
  './words-11.js?v=40','./expansion.js?v=40','./horror.js?v=40','./word-descriptions.js?v=40',
  './deck.js?v=40','./clues.js?v=40','./dealing.js?v=40','./rules.js?v=40','./alternatives.js?v=40','./associations.js?v=40',
- './links.js?v=40','./avatars.js?v=523','./protocol.js?v=521','./cinema.css?v=521','./cinema.js?v=521','./round.js?v=522','./game.js?v=523',
+ './links.js?v=40','./avatars.js?v=523','./protocol.js?v=521','./cinema.css?v=521','./cinema.js?v=521','./round.js?v=524','./game.js?v=524',
  './icon.png?v=40','./icon-512.png?v=40','./manifest.json?v=521'
 ];
 const urls=new Set(ASSETS.map(src=>new URL(src,self.registration.scope).href));

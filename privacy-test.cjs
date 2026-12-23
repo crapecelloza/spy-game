@@ -86,9 +86,30 @@ function privacyTests(load){
   x.assertPhase('result');check(x.entry().winners.length===5,'classic civil win');
   check(x.html().includes('5 голосов'),'all five confirmed civil votes counted');
  }
+ // Manual concealment is always available, discards private choices, and never advances the voter.
+ {
+  const x=setup([],['witness']);x.start();const [spy]=x.deal();x.click('vote');
+  for(let i=0;i<spy;i++)x.vote(spy);
+  x.document.hidden=true;x.click('open');x.assertPhase('cover');x.document.hidden=false;
+  x.dialog(true);x.click('open');x.assertPhase('cover');x.dialog(false);
+  x.click('open');x.assertPhase('ballot');check(x.html().includes('data-round="conceal-ballot"'),'manual conceal available');
+  const target=(spy+1)%x.players.length;
+  x.field('#rg-witness-pick').value=String(target);x.click('pick',target);
+  x.click('conceal-ballot');x.assertPhase('cover');
+  check(!x.html().includes('rg-witness-pick')&&!x.html().includes('rg-option'),'private content removed');
+  check(x.html().includes(x.players[spy]),'same voter remains');
+  x.click('submit');x.assertPhase('cover');
+  x.click('open');x.assertPhase('ballot');check(x.field('#rg-witness-pick').value==='','manual conceal clears witness draft');
+  check(x.html().includes('Выбрано 0 из 1'),'manual conceal clears vote');
+  x.click('pick',target);x.click('submit');
+  for(let i=spy+1;i<x.players.length;i++)x.vote(spy);
+  x.assertPhase('result');check(x.entry().winners.length===5,'previous votes preserved after manual conceal');
+ }
  // Repeat the privacy reset during a multi-select ballot and other conceal paths.
  {
   const x=setup([],[],2);x.start();x.deal();x.click('vote');x.click('open');
+  x.click('pick',1);x.click('pick',2);x.click('conceal-ballot');x.assertPhase('cover');x.click('open');
+  check(x.html().includes('Выбрано 0 из 2'),'both selections cleared manually');
   x.click('pick',1);x.click('pick',2);x.winEvents.blur();x.assertPhase('cover');x.click('open');
   check(x.html().includes('Выбрано 0 из 2'),'both selections cleared on blur');
   x.click('pick',1);x.events.keydown({key:'Escape'});x.assertPhase('cover');x.click('open');
