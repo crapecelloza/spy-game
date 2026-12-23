@@ -257,7 +257,7 @@ function portrait(i){return avatarArt(db.avatars[i]??i)}
 function playerRows(){
  return db.players.map((p,i)=>`<div class="player-row">
   ${portrait(i)}
-  <input data-player="${i}" value="${safe(p)}" maxlength="30" aria-label="Имя игрока ${i+1}" placeholder="Имя игрока" autocomplete="off" spellcheck="false">
+  <input data-player="${i}" value="${safe(p)}" maxlength="30" aria-label="Имя игрока ${i+1}" placeholder="Имя игрока" autocomplete="off" spellcheck="false" enterkeyhint="${db.players.length===30&&i===29?'done':'next'}">
   ${sym('edit-player','edit','Изменить имя',`data-i="${i}"`)}
   ${sym('remove','close','Убрать игрока '+p,`data-i="${i}"`)}</div>`).join('');
 }
@@ -648,8 +648,11 @@ document.addEventListener('input',e=>{
  if(el.id==='word-search'){wordPage=0;wordRows()}
 });
 document.addEventListener('keydown',e=>{
- if(e.key==='Enter'&&e.target.hasAttribute('data-player')){
-  e.preventDefault();const n=Number(e.target.dataset.player)+1,next=$('[data-player="'+n+'"]')||$('#new-player');next.focus();next.select();
+ if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&e.target.hasAttribute('data-player')){
+  e.preventDefault();
+  const n=Number(e.target.dataset.player)+1,next=$('[data-player="'+n+'"]')||$('#new-player');
+  if(next&&!next.disabled){next.focus();next.select()}
+  else e.target.blur();
  }
 });
 document.addEventListener('submit',e=>{
@@ -662,7 +665,7 @@ document.addEventListener('submit',e=>{
   if(!name){while(taken.has(normal('Игрок '+j)))j++;name='Игрок '+j}
   if(taken.has(normal(name))){toast('Игрок с этим именем уже есть');return}
   db.players.push(name);save();render();const list=$('.roster');list.scrollTop=list.scrollHeight;list.lastElementChild?.classList.add('arrived');
-  if(keepTyping)$('#new-player').focus({preventScroll:true});
+  if(keepTyping&&db.players.length<30)$('#new-player').focus({preventScroll:true});
  }
  if(f.id==='protocol-save'){
   const name=$('#protocol-name').value.trim();
