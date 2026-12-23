@@ -2,7 +2,7 @@
 function privacyTests(load){
  const check=(v,m)=>{if(!v)throw Error(m)};
  function setup(modes=[],roles=[],spies=1){
-  const events={},winEvents={},timeouts=new Map();let seq=0,html='',entry=null,fields={};
+  const events={},winEvents={},timeouts=new Map();let seq=0,html='',entry=null,fields={},recipientFocus=0;
   const math=Object.create(Math);math.random=()=>0.42;
   const window={addEventListener:(k,f)=>winEvents[k]=f};
   const document={hidden:false,addEventListener:(k,f)=>events[k]=f,querySelectorAll:()=>[],
@@ -10,6 +10,7 @@ function privacyTests(load){
   const history={state:null,pushState(v){this.state=v}};
   const makeField=()=>({value:'',blur(){this.blurred=true}});
   const renderRound=h=>{html=h;fields={'#rg-count':{textContent:''},'[data-round="submit"]':{disabled:true}};
+   if(h.includes('rg-recipient')&&h.includes('tabindex="-1"'))fields['.rg-recipient h1']={focus(options){check(options?.preventScroll===true,'focus without scroll');check(!html.includes('rg-revealed'),'never focus a revealed card');recipientFocus++}};
    if(h.includes('id="guess-word"'))fields['#guess-word']=makeField();
    if(h.includes('id="rg-witness-pick"'))fields['#rg-witness-pick']=makeField();
   };
@@ -39,7 +40,7 @@ function privacyTests(load){
   const vote=i=>{assertPhase('cover');click('open');assertPhase('ballot');click('pick',i);click('submit')};
   const submitGuess=value=>{fields['#guess-word'].value=value;events.submit({target:{id:'rg-guess'},preventDefault(){}})};
   return {api,events,winEvents,document,players,start,deal,hold,click,vote,submitGuess,assertPhase,dialog:open=>{fields['dialog[open]']=open?{}:null},
-   html:()=>html,entry:()=>entry,field:k=>fields[k],hide:()=>{document.hidden=true;events.visibilitychange();document.hidden=false;events.visibilitychange()}};
+   html:()=>html,entry:()=>entry,recipientFocus:()=>recipientFocus,field:k=>fields[k],hide:()=>{document.hidden=true;events.visibilitychange();document.hidden=false;events.visibilitychange()}};
  }
  // Private card still closes when the device is backgrounded.
  {
@@ -67,6 +68,20 @@ function privacyTests(load){
    x.click('hide');
   }
   x.assertPhase('talk');x.click('vote');x.assertPhase('cover');
+ }
+ // Explicit handoffs and concealment restore focus to the public recipient only.
+ {
+  const x=setup();x.start();check(x.recipientFocus()===0,'no automatic focus at start');
+  x.hold();x.hide();check(x.recipientFocus()===0,'background conceal does not steal focus');
+  x.hold();x.click('conceal-card');check(x.recipientFocus()===1,'manual card conceal restores focus');
+  check(x.html().includes('Анна')&&!x.html().includes('Ёлка'),'public recipient only');
+  x.hold();x.click('hide');check(x.recipientFocus()===2&&x.html().includes('Борис'),'handoff focuses next recipient');
+  for(let i=1;i<x.players.length;i++){x.hold();x.click('hide')}
+  x.assertPhase('talk');x.click('vote');x.click('open');x.click('pick',1);
+  const before=x.recipientFocus();x.click('conceal-ballot');
+  check(x.recipientFocus()===before+1,'manual ballot conceal restores focus');
+  x.click('open');x.click('pick',1);x.hide();check(x.recipientFocus()===before+1,'background ballot conceal does not steal focus');
+  x.vote(1);check(x.recipientFocus()===before+2&&x.html().includes('Борис'),'confirmed vote focuses next voter');
  }
  // Two-step alternative: a first tap never shows the secret, and stale confirmations cannot reveal it.
  {

@@ -96,7 +96,7 @@ window.RoundGame = (() => {
   }
   function recipient() {
     return `<div class="rg-title rg-recipient">${portrait(s.index)}
-      <div><p>${s.opened?'Ваша карточка':'Передайте телефон'}</p><h1>${safe(s.players[s.index])}</h1></div></div>`;
+      <div><p>${s.opened?'Ваша карточка':'Передайте телефон'}</p><h1 tabindex="-1">${safe(s.players[s.index])}</h1></div></div>`;
   }
   // The card back is entirely public. Its geometry never depends on the role.
   const engraving=`<svg class="rg-engraving" aria-hidden="true" viewBox="0 0 220 296" fill="none" stroke="currentColor">
@@ -200,10 +200,17 @@ window.RoundGame = (() => {
       stopTimer();timer=setInterval(tick,200);
     }
   }
+  // Focus only the public recipient after an explicit handoff or concealment.
+  // Never move focus in response to background/visibility events.
+  function focusRecipient(){
+    if(document.hidden||document.querySelector('dialog[open]'))return;
+    document.querySelector('.rg-recipient h1')?.focus({preventScroll:true});
+  }
   function nextCard() {
     s.opened=false;s.confirmReveal=false;
     if(++s.index>=s.n){s.page='talk';resume();}
     paint();
+    if(s.page==='deal')focusRecipient();
   }
   function tick() {
     if(!s||s.page!=='talk'||!running())return;
@@ -332,7 +339,7 @@ window.RoundGame = (() => {
     for(const i of s.ballot)s.counts[i]+=s.roles[s.index]==='judge'?2:1;
     // Keep only totals. Individual ballots are discarded before passing the phone.
     s.ballot=[];
-    if(++s.index<s.n) {s.page='cover';paint();return;}
+    if(++s.index<s.n) {s.page='cover';paint();focusRecipient();return;}
     decide();
   }
   function decide() {
@@ -483,7 +490,7 @@ window.RoundGame = (() => {
       } else if(action==='confirm-reveal'&&s.confirmReveal){
         cancelHold();openCard(b);
       }
-      else if(action==='conceal-card'&&s.opened){conceal();}
+      else if(action==='conceal-card'&&s.opened){conceal();focusRecipient();}
       else if(action==='hide'&&s.opened){feedback('tap');nextCard();}
       else if(action==='inspect'&&s.opened&&s.roles[s.index]==='detective'&&s.checked===-1&&!s.second){
         const target=document.querySelector('#rg-target').value;
@@ -515,7 +522,7 @@ window.RoundGame = (() => {
     } else if(s.page==='early'&&action==='early')startBallot();
     else if(s.page==='expose'&&action==='finish')finish('none','Раунд завершён без начисления очков.');
     else if(s.page==='cover'&&action==='open'&&!document.hidden&&!document.querySelector('dialog[open]')){guard();s.page='ballot';paint();}
-    else if(s.page==='ballot'&&action==='conceal-ballot'){conceal();}
+    else if(s.page==='ballot'&&action==='conceal-ballot'){conceal();focusRecipient();}
     else if(s.page==='ballot'&&action==='pick')selectCandidate(Number(b.dataset.i));
     else if(s.page==='ballot'&&action==='submit'){feedback('tap');submitVote();}
     else if(s.page==='tie'&&action==='runoff')startBallot(true);

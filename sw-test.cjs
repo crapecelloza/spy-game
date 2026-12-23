@@ -54,7 +54,7 @@ async function swTests(source, URLClass=URL){
   check(x.requests.length>0&&x.requests.every(r=>r.cache==='reload'),'precache requests: '+x.requests.length);
   check(new Set(x.requests.map(r=>r.url)).size===x.requests.length,'unique cache assets');
   check(x.requests.some(r=>r.url===x.asset.url),'versioned game cached');
-  check(x.requests.some(r=>r.url===scope+'round.js?v=527'),'versioned round cached');
+  check(x.requests.some(r=>r.url===scope+'round.js?v=529'),'versioned round cached');
   await x.fire('activate');check(x.claimed(),'activate claims clients');
   check(x.deleted.join(',')==='shpion-previous','only obsolete game cache removed');count++;
   check(x.fire('fetch',{...x.asset,method:'POST'})===undefined,'POST ignored');
