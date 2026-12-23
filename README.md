@@ -1,4 +1,4 @@
-# Шпион 4.0
+# Шпион 4.0.1
 
 [Открыть игру](https://crapecelloza.github.io/spy-game/)
 
@@ -57,4 +57,4 @@
 
 Шрифты Manrope и Oswald распространяются по SIL Open Font License. См. FONT-LICENSE.txt.
 
-© 2026 Данил Минигалиев.
+© 2026 Obsidian Software Works.

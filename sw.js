@@ -1,4 +1,4 @@
-const CACHE='shpion-v40-github';
+const CACHE='shpion-v401-github';
 const ASSETS=[
  './index.html','./style.css?v=40','./round.css?v=40','./noir.webp?v=40',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
