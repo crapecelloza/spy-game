@@ -26,7 +26,7 @@ function privacyTests(load){
   const players=['Анна','Борис','Вера','Глеб','Дина','Егор'];
   const phase=p=>html.includes('data-phase="'+p+'"');
   const assertPhase=p=>check(phase(p),'Expected '+p);
-  const click=(action,i)=>{const b={dataset:{round:action,i:String(i)},isConnected:true,disabled:false};events.click({target:{closest:()=>b}})};
+  const click=(action,i,connected=true)=>{const b={dataset:{round:action,i:String(i)},isConnected:connected,disabled:false};events.click({target:{closest:()=>b}})};
   const hold=()=>{const b={isConnected:true,classList:{add(){},remove(){}},closest:q=>null,setPointerCapture(){}};
    events.pointerdown({target:{closest:()=>b},button:0,isPrimary:true,pointerId:1,preventDefault(){}});
    for(const [id,f] of [...timeouts]){timeouts.delete(id);f()}
@@ -38,7 +38,7 @@ function privacyTests(load){
    }assertPhase('talk');return enemies};
   const vote=i=>{assertPhase('cover');click('open');assertPhase('ballot');click('pick',i);click('submit')};
   const submitGuess=value=>{fields['#guess-word'].value=value;events.submit({target:{id:'rg-guess'},preventDefault(){}})};
-  return {api,events,winEvents,document,players,start,deal,hold,click,vote,submitGuess,assertPhase,
+  return {api,events,winEvents,document,players,start,deal,hold,click,vote,submitGuess,assertPhase,dialog:open=>{fields['dialog[open]']=open?{}:null},
    html:()=>html,entry:()=>entry,field:k=>fields[k],hide:()=>{document.hidden=true;events.visibilitychange();document.hidden=false;events.visibilitychange()}};
  }
  // Private card still closes when the device is backgrounded.
@@ -47,6 +47,29 @@ function privacyTests(load){
   x.hide();check(!x.html().includes('rg-revealed'),'card concealed');
   check(!x.html().includes('Ёлка'),'word absent from covered screen');
   x.hold();check(x.html().includes('rg-revealed'),'same player can reopen');
+ }
+ // Two-step alternative: a first tap never shows the secret, and stale confirmations cannot reveal it.
+ {
+  const x=setup();x.start();
+  const closed=()=>{check(!x.html().includes('rg-revealed'),'card stays closed');check(!x.html().includes('Ёлка'),'word absent');check(!x.html().includes('Дерево'),'definition absent')};
+  check(x.html().includes('Открыть без удержания'),'accessible alternative visible');
+  x.click('confirm-reveal');closed();
+  x.click('request-reveal');closed();check(x.html().includes('data-round="confirm-reveal"'),'confirmation available');
+  x.click('request-reveal');closed();x.hold();closed();
+  x.click('cancel-reveal');closed();check(!x.html().includes('data-round="confirm-reveal"'),'cancel removes confirmation');
+  x.click('confirm-reveal');closed();
+  for(const conceal of [()=>x.hide(),()=>x.winEvents.blur(),()=>x.winEvents.pagehide(),()=>x.winEvents.popstate(),()=>x.events.keydown({key:'Escape'}),()=>x.winEvents.pageshow({persisted:true})]){
+   x.click('request-reveal');closed();conceal();closed();
+   check(!x.html().includes('data-round="confirm-reveal"'),'privacy event cancels confirmation');
+   x.click('confirm-reveal');closed();
+  }
+  x.click('request-reveal');x.click('confirm-reveal',0,false);closed();
+  x.document.hidden=true;x.click('confirm-reveal');closed();x.document.hidden=false;
+  x.dialog(true);x.click('confirm-reveal');closed();x.dialog(false);
+  x.click('confirm-reveal');check(x.html().includes('rg-revealed'),'confirmed tap reveals card');
+  x.click('hide');closed();check(!x.html().includes('data-round="confirm-reveal"'),'next player has fresh closed card');
+  x.click('confirm-reveal');closed();
+  x.hold();check(x.html().includes('rg-revealed'),'original hold still works');
  }
  // Unsubmitted choices must not return; previous confirmed vote stays counted.
  {

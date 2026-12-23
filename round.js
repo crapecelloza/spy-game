@@ -76,7 +76,7 @@ window.RoundGame = (() => {
     const missions=has('missions')?dealTasks(n,options):[];
     const length=options.seconds===0?0:Math.max(1,Math.round(Number(options.seconds)||300))*1000;
     s={...options,protocol:SpyProtocol.deal(players,modes,shuffle),lastGuess:false,players,n,spies,roles,modes,canGuess,reverse,watched,witnessCaught:false,signal,links,target,missions,redeal:special.includes('amnesiac')||has('shift'),ids:players.map((_,i)=>i),starter:rand(n),
-      page:'deal',index:0,opened:false,checked:-1,second:false,length,left:length,
+      page:'deal',index:0,opened:false,confirmReveal:false,checked:-1,second:false,length,left:length,
       deadline:null,resume:false,guess:null,weight:n+Number(roles.includes('judge')),tallies:null,
       firstLeaders:[],ballot:[],candidates:null,needed:spies,runoff:false};
     paint();
@@ -186,7 +186,9 @@ window.RoundGame = (() => {
         ${s.protocol.secrets.length?`<div class="rg-definition"><small>Личный секрет</small>Ваша тема — ${safe(s.protocol.secrets[s.index].topic)}.<br>Тема игрока ${safe(s.protocol.secrets[s.index].name)} — ${safe(s.protocol.secrets[s.index].lead)}.</div>`:''}
         <p>${sub}</p>${role==='detective'?detective():''}</section>`
         : covered()}
-      <div class="rg-actions">${s.opened?btn(glyph('eyeOff')+(last?(s.second?'Скрыть и продолжить':'Скрыть и начать раунд'):'Скрыть и передать'),'hide'):btn('<span>'+glyph('eye')+'Удерживайте, чтобы открыть</span>','show','primary rg-hold')}
+      <div class="rg-actions">${s.opened?btn(glyph('eyeOff')+(last?(s.second?'Скрыть и продолжить':'Скрыть и начать раунд'):'Скрыть и передать'),'hide'):s.confirmReveal?
+        btn('Показать роль','confirm-reveal')+btn('Отмена','cancel-reveal','ghost'):
+        btn('<span>'+glyph('eye')+'Удерживайте, чтобы открыть</span>','show','primary rg-hold')+btn('Открыть без удержания','request-reveal','ghost')}
       ${s.opened?'':leave}</div>`;
   }
   function remaining() { return s.deadline===null ? s.left : Math.max(0,s.deadline-Date.now()); }
@@ -199,7 +201,7 @@ window.RoundGame = (() => {
     }
   }
   function nextCard() {
-    s.opened=false;
+    s.opened=false;s.confirmReveal=false;
     if(++s.index>=s.n){s.page='talk';resume();}
     paint();
   }
@@ -471,14 +473,23 @@ window.RoundGame = (() => {
     if(!b||!active()||b.disabled||!b.isConnected)return;
     const action=b.dataset.round;
     if(s.page==='deal') {
-      if(action==='show'&&!s.opened){toast('Удерживайте кнопку чуть дольше');}
+      if(action==='show'&&!s.opened&&!s.confirmReveal){toast('Удерживайте кнопку чуть дольше');}
+      else if(action==='request-reveal'&&!s.opened&&!s.confirmReveal&&!document.hidden&&!document.querySelector('dialog[open]')){
+        cancelHold();guard();s.confirmReveal=true;paint();
+        document.querySelector('[data-round="confirm-reveal"]')?.focus({preventScroll:true});
+      } else if(action==='cancel-reveal'&&!s.opened&&s.confirmReveal){
+        cancelHold();s.confirmReveal=false;paint();
+        document.querySelector('[data-round="request-reveal"]')?.focus({preventScroll:true});
+      } else if(action==='confirm-reveal'&&s.confirmReveal){
+        cancelHold();openCard(b);
+      }
       else if(action==='hide'&&s.opened){feedback('tap');nextCard();}
       else if(action==='inspect'&&s.opened&&s.roles[s.index]==='detective'&&s.checked===-1&&!s.second){
         const target=document.querySelector('#rg-target').value;
         if(target!==''&&s.ids.includes(Number(target))&&Number(target)!==s.index){s.checked=Number(target);paint(true);}
       }
     } else if(action==='second'&&(s.page==='mid'||(s.page==='talk'&&!s.length&&!s.second&&s.redeal))){
-      changeWord();s.index=0;s.second=true;s.opened=false;s.page='deal';paint();
+      changeWord();s.index=0;s.second=true;s.opened=false;s.confirmReveal=false;s.page='deal';paint();
     } else if(s.page==='talk') {
       tick();if(s.page!=='talk')return;
       if(action==='pause'){running()?pause():resume();feedback('tap');paint(true);}
@@ -523,16 +534,21 @@ window.RoundGame = (() => {
     hold.button.closest('.rg')?.classList.remove('rg-holding');
     hold=null;
   }
+  // Both the hold gesture and the explicit two-step alternative use this gate.
+  function openCard(button){
+    if(s?.page!=='deal'||s.opened||document.hidden||!button.isConnected||document.querySelector('dialog[open]'))return;
+    s.confirmReveal=false;guard();s.opened=true;feedback('reveal');paint();
+  }
   function beginHold(button,pointer,key){
-    if(hold||s?.page!=='deal'||s.opened||document.hidden||!button.isConnected)return;
+    if(hold||s?.page!=='deal'||s.opened||s.confirmReveal||document.hidden||!button.isConnected)return;
     const pending=hold={button,pointer,key};
     button.classList.add('holding');
     button.closest('.rg')?.classList.add('rg-holding');
     pending.timer=setTimeout(()=>{
       if(hold!==pending)return;
       cancelHold();
-      if(s?.page!=='deal'||s.opened||document.hidden||!button.isConnected||document.querySelector('dialog[open]'))return;
-      guard();s.opened=true;feedback('reveal');paint();
+      if(s?.confirmReveal)return;
+      openCard(button);
     },holdTime);
   }
   const revealButton=e=>e.target.closest?.('[data-round="show"]');
@@ -565,7 +581,7 @@ window.RoundGame = (() => {
   function conceal() {
     cancelHold();
     if(!s)return;
-    if(s.page==='deal'&&s.opened){s.opened=false;paint();}
+    if(s.page==='deal'&&(s.opened||s.confirmReveal)){s.opened=false;s.confirmReveal=false;paint();}
     else if(s.page==='ballot'){
       // Never restore an unsubmitted ballot after the private screen is closed.
       // The witness dropdown is discarded by repainting, too.
