@@ -47,7 +47,7 @@ function icon(name,size=20){
  return '<svg class="ic ic-'+name+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
 }
 const KEY='shpion-2026-v1',built=window.BUILTIN_GROUPS,ordinary=built.filter(g=>!g.adult),newPacks=built.filter(g=>g.id.startsWith('x'));
-const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],modes:[],randomRule:false,randomPool:[],spyLevel:'medium',sound:true,vibration:true,motion:true,avatars:[],theme:'violet',card:'plain',teams:[],history:[],scores:[],used:[]};
+const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],modes:[],randomRule:false,randomPool:[],protocolLooks:false,protocolPresets:[],spyLevel:'medium',sound:true,vibration:true,motion:true,avatars:[],theme:'violet',card:'plain',teams:[],history:[],scores:[],used:[]};
 let db,loaded={};
 try{loaded=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{}
 db=Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,(Array.isArray(v)?Array.isArray(loaded[k]):typeof loaded[k]===typeof v)?loaded[k]:v]));
@@ -80,6 +80,8 @@ const capacity=()=>Math.max(0,db.players.length-db.spies-1);
 const canTraitor=()=>db.spies+1<=Math.floor(db.players.length/2);
 const incompatibleWithLinks=['double','sleeper','agent','taboo','alarm'];
 function unavailable(code,modes=db.modes,roles=db.roles){
+ const protocolIssue=SpyProtocol.issue(code,modes,roles,db.players.length,db.spies);
+ if(protocolIssue)return protocolIssue;
  const enabled=[...modes,...roles];
  let conflict;
  if(code==='reverse')conflict=enabled.find(id=>id!=='missions');
@@ -119,7 +121,7 @@ function unavailable(code,modes=db.modes,roles=db.roles){
 function ruleLock(code){
  if(!db.randomRule)return unavailable(code);
  const reason=unavailable(code,[],[]);
- if(!reason&&['double','sleeper'].includes(code)&&!selected().some(g=>{
+ if(!reason&&['double','sleeper','shift'].includes(code)&&!selected().some(g=>{
   const pool=Deck.filtered(g,db.difficulty,db.format);
   return pool.some(e=>e.n!==pool[0].n);
  }))return 'Нужны два разных слова в одной выбранной категории с учётом фильтров.';
@@ -147,6 +149,7 @@ function sanitize(){
  const enabled=[];
  for(const id of new Set(db.modes))if(modeKeys.includes(id)&&!unavailable(id,enabled))enabled.push(id);
  db.modes=enabled;
+ db.protocolPresets=db.protocolPresets.filter(p=>p&&typeof p.name==='string'&&Array.isArray(p.modes)&&Array.isArray(p.roles)).slice(0,20);
  if(!Object.prototype.hasOwnProperty.call(diffLabels,db.difficulty))db.difficulty='easy';
  if(!Object.prototype.hasOwnProperty.call(formatLabels,db.format))db.format='all';
 }
@@ -170,7 +173,8 @@ function feedback(kind){
  try{
   ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
   if(ctx.state==='suspended')ctx.resume().catch(()=>{});
-  const notes=({time:[740,740,740],end:[440,554,660],reveal:[330,495],tap:[510]})[kind]||[510];
+  const cinema=db.protocolLooks?{end:[196,294,392,587],reveal:[220,440,660],tap:[600],time:[330,495,660]}:{};
+  const notes=cinema[kind]||({time:[740,740,740],end:[440,554,660],reveal:[330,495],tap:[510]})[kind]||[510];
   notes.forEach((v,i)=>{const a=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime+i*.14,d=kind==='tap'?.035:.18;
    a.type='sine';a.frequency.value=v;gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(kind==='tap'?.025:.095,t+.008);gain.gain.exponentialRampToValueAtTime(.0001,t+d);a.connect(gain);gain.connect(ctx.destination);a.start(t);a.stop(t+d+.02);
   });
@@ -323,12 +327,19 @@ function start(){
  const alarm=has('alarm')&&!surprise&&roll<(has('chaos')?0.06:0.03);
  const misleading=!surprise&&!alarm&&has('misinfo')&&Math.random()<0.20;
  // Only an all-spy prank has no real word. Its cover is not consumed.
- const chosen=Deck.draw(selected(),db.difficulty,db.format,surprise?new Set(used):used,roles.includes('double')||has('sleeper'));
+ const chosen=Deck.draw(selected(),db.difficulty,db.format,surprise?new Set(used):used,roles.includes('double')||has('sleeper')||has('shift'));
  if(!chosen){
-  const who=has('sleeper')?'Спящего шпиона':'Двойника';
+  const who=has('shift')?'смены слова':has('sleeper')?'Спящего шпиона':'Двойника';
   show('Проверьте словарь',`<p>${available()?'Для '+who+' нужны два разных слова в одной из выбранных категорий.':'С текущими настройками нет доступных слов. Выберите категории или измените фильтр.'}</p><div class="btns">${button('filters','Фильтры')}${button('library','Категории','primary')}</div>`);return;
  }
  const source=findGroup(chosen.groupId);
+ if(has('shift')){
+  const alternates=Deck.filtered(source,db.difficulty,db.format).filter(e=>e.n!==normal(chosen.word)&&!used.has(e.n));
+  if(alternates.length){
+   chosen.decoy=alternates[Math.floor(Math.random()*alternates.length)].word;
+   chosen.decoyDescription=source.explain?.(chosen.decoy)||WordDescriptions.describe(chosen.decoy,source);
+  }
+ }
  if(!surprise&&!alarm&&has('sleeper')){
   const pool=Deck.filtered(source,db.difficulty,db.format);
   chosen.decoy=SpyAlternatives.similar(chosen.word,source,pool)||chosen.decoy;
@@ -354,8 +365,9 @@ function start(){
  const reverse=has('reverse'),tracked=reverse?['knower']:['spy','agent','sleeper'];
  const recent=db.history.filter(r=>!r?.surprise&&!r?.alarm&&Array.isArray(r?.players)&&Array.isArray(r.roles)&&r.roles.includes('knower')===reverse)
   .slice(0,5).map(r=>r.players.filter((_,i)=>tracked.includes(r.roles[i])));
- RoundGame.start({...chosen,players:[...db.players],spies:db.spies,recent,spyLevel:db.spyLevel,clue,trueClue,spyGroup,seconds:db.timerEnabled?db.seconds:0,roles,modes,randomId,links,surprise,alarm,misleading,taboo,alternateTaboo});
+ RoundGame.start({...chosen,shiftClue:has('shift')&&db.spyLevel==='easy'?SpyClues.hint(chosen.decoy,source,chosen.decoyDescription):'',players:[...db.players],spies:db.spies,recent,spyLevel:db.spyLevel,clue,trueClue,spyGroup,seconds:db.timerEnabled?db.seconds:0,roles,modes,randomId,links,surprise,alarm,misleading,taboo,alternateTaboo});
 }
+function useShiftWord(word){used.add(normal(word));db.used=Array.from(used,Deck.serialize);save()}
 function recordRound({players,roles,winners,title,reason,word,group,surprise=false,alarm=false,notes=[]}){
  const entry={players:[...players],roles:[...roles],winners:[...winners],title,reason,word,group,time:Date.now(),adult:built.some(g=>g.adult&&g.name===group),surprise,alarm,notes};
  db.history=[entry,...db.history].slice(0,100);
@@ -401,13 +413,33 @@ function rolesView(tab=rulesTab,preserve=false){
  const checked=ids=>db.randomRule?db.randomPool.filter(id=>ids.includes(id)).length:ids===special?db.roles.length:db.modes.length;
  const tabs=[['modes','Режимы',checked(modeKeys)],['roles','Особые роли',checked(special)]];
  const availableCount=db.randomRule?possibleRules().length:0;
- show('Режимы и роли',`${ruleDetails('random',true,opened.includes('random'))}
+ show('Режимы и роли',`${button('protocol-presets','Мои режимы · конструктор','secondary full')}
+ ${ruleDetails('random',true,opened.includes('random'))}
+ <p class="rule-caption">Протокол хаоса: до двух новых правил. Смена слова действует отдельно. С одной особой ролью от шести игроков доступно одно новое правило.</p>
  ${db.randomRule?`<p class="rule-caption random-caption">${db.randomPool.length?'Доступно для выбора '+availableCount+' из '+db.randomPool.length+'.':'Выберите хотя бы один режим или роль ниже.'} Выпадет один вариант. Ручные настройки сохранены.</p>`:''}
  <div class="rule-tabs">${tabs.map(([id,text,count])=>button('rules-tab',text+(count?' · '+count:''),'pill',`data-tab="${id}" aria-pressed="${tab===id}"`)).join('')}</div>
  ${tab==='roles'&&!db.randomRule?`<p class="rule-caption">${db.modes.includes('reverse')?'В режиме «Всё наоборот» играют Знаток и Искатели.':'Выбрано '+db.roles.length+' из '+capacity()+'. В игре должен остаться хотя бы один обычный мирный.'}</p>`:''}
  ${list.map(id=>(tab==='modes'&&id==='sleeper'?'<h3 class="rule-section">Вместо обычного шпиона</h3>':tab==='modes'&&id==='missions'?'<h3 class="rule-section">Дополнительные правила</h3>':'')+ruleDetails(id,true,opened.includes(id))).join('')}
  <div class="btns rule-footer">${button('classic','Отключить всё','ghost',db.randomRule||db.randomPool.length||totalRules()?'':'disabled')}${button('close','Готово','primary')}</div>`);
  modal.scrollTop=top;
+}
+function protocolPresets(){
+ const nameList=list=>list.map(id=>roleInfo[id]?.[0]).filter(Boolean).join(', ')||'Классика';
+ show('Конструктор режимов',`<p>Выберите правила и роли в обычных вкладках, затем сохраните комбинацию. Ограничения проверяются при включении и загрузке. Категории, игроки и таймер не изменяются.</p>
+ <div class="item"><div><b>Текущий набор</b><small>${safe(db.randomRule?'Случайный выбор':nameList([...db.modes,...db.roles]))}</small></div></div>
+ <form id="protocol-save" class="inline"><input id="protocol-name" required maxlength="35" placeholder="Название" aria-label="Название режима"><button type="submit" class="primary" ${db.randomRule||db.protocolPresets.length>=20?'disabled':''}>Сохранить</button></form>
+ ${db.protocolPresets.map((p,i)=>`<div class="item protocol-preset"><div><b>${safe(p.name)}</b><small>${safe(nameList([...p.modes,...p.roles]))}</small></div><div class="btns">${button('protocol-load','Выбрать','secondary',`data-i="${i}"`)}${sym('protocol-delete','trash','Удалить',`data-i="${i}"`)}</div></div>`).join('')}
+ ${button('roles','К правилам','secondary full')}`);
+}
+function loadProtocol(i){
+ const p=db.protocolPresets[i];if(!p)return;
+ const modes=[],roles=[];
+ for(const id of [...p.modes,...p.roles]){
+  const issue=unavailable(id,modes,roles);
+  if(issue||(!modeKeys.includes(id)&&!special.includes(id))){toast(issue||'Правило недоступно');return}
+  (modeKeys.includes(id)?modes:roles).push(id);
+ }
+ db.modes=modes;db.roles=roles;db.randomRule=false;save();render();rolesView('modes');toast('Режим загружен');
 }
 function chooseSpyLevel(){
  const examples={easy:'«Животные» и «Опасное животное»',medium:'«Животные»',hard:'Только роль «Шпион»'};
@@ -434,6 +466,7 @@ const themes={violet:'Ирис',lime:'Лайм',blue:'Лёд',orange:'Янтар
 function applyDesign(){
  document.documentElement.dataset.theme=Object.prototype.hasOwnProperty.call(themes,db.theme)?db.theme:'violet';
  document.documentElement.dataset.motion=db.motion?'on':'off';
+ document.documentElement.dataset.protocol=db.protocolLooks?'on':'off';
  document.documentElement.dataset.card=backs[db.card]?db.card:'plain';
 }
 function designChoices(k,options){
@@ -441,6 +474,7 @@ function designChoices(k,options){
 }
 function preferences(){
  show('Настройки приложения',`<h3>Цвет темы</h3>${designChoices('theme',themes)}<h3>Рубашка карточки</h3>${designChoices('card',backs)}
+ <div class="item"><div><b>Киноэффекты 5.0</b><small>Портреты ролей, заставки и новые звуки</small></div>${switcher('protocolLooks',db.protocolLooks,'Киноэффекты 5.0')}</div>
  <div class="item"><div><b>Анимации</b><small>${window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'Движение ограничено в настройках устройства':'Панорама города, переходы и карточки'}</small></div>${switcher('motion',db.motion,'Анимации')}</div>
  <div class="item"><div><b>Звуки</b><small>Нажатия, раздача, таймер и итог</small></div>${switcher('sound',db.sound,'Звуки')}</div>
  <div class="item"><div><b>Вибрация</b><small>${typeof navigator.vibrate==='function'?'Короткий отклик во время игры':'Недоступна в этом браузере'}</small></div>${switcher('vibration',db.vibration&&!!navigator.vibrate,'Вибрация',navigator.vibrate?'':'disabled')}</div>
@@ -527,7 +561,7 @@ document.addEventListener('click',e=>{
   case 'help':help();break;
   case 'preferences':preferences();break;
   case 'design':if(k==='theme'||k==='card'){db[k]=b.dataset.val;applyDesign();save();preferences()}break;
-  case 'motion':case 'vibration':case 'sound':
+  case 'protocolLooks':case 'motion':case 'vibration':case 'sound':
    db[a]=!db[a];applyDesign();save();if(db[a])feedback('tap');preferences();break;
   case 'avatar':chooseAvatar(i);break;
   case 'pick-avatar':{
@@ -559,6 +593,9 @@ document.addEventListener('click',e=>{
   case 'hint':chooseSpyLevel();break;
   case 'spy-level':db.spyLevel=b.dataset.val;closePanel();save();render();break;
   case 'roles':rolesView('modes');break;
+  case 'protocol-presets':protocolPresets();break;
+  case 'protocol-load':loadProtocol(i);break;
+  case 'protocol-delete':db.protocolPresets.splice(i,1);save();protocolPresets();break;
   case 'rules-tab':rolesView(b.dataset.tab);break;
   case 'random-rule':db.randomRule=!db.randomRule;save();rolesView(rulesTab,true);render();break;
   case 'toggle-mode':case 'toggle-role':case 'classic':{
@@ -630,6 +667,11 @@ document.addEventListener('submit',e=>{
   if(db.players.some(w=>normal(w)===normal(name))){toast('Игрок с этим именем уже есть');return}
   db.players.push(name);save();render();const list=$('.roster');list.scrollTop=list.scrollHeight;list.lastElementChild?.classList.add('arrived');
   if(keepTyping)$('#new-player').focus({preventScroll:true});
+ }
+ if(f.id==='protocol-save'){
+  const name=$('#protocol-name').value.trim();
+  if(db.randomRule||db.protocolPresets.length>=20||!name||db.protocolPresets.some(p=>normal(p.name)===normal(name))){toast('Укажите уникальное название и ручной набор правил');return}
+  db.protocolPresets.push({name,modes:[...db.modes],roles:[...db.roles]});save();protocolPresets();toast('Режим сохранён');
  }
  if(f.id==='save-team'){
   const name=$('#team-name').value.trim(),issue=checkPlayers();if(issue){toast(issue);return}

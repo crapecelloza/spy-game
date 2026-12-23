@@ -343,3 +343,24 @@
 @keyframes rg-orbit {to{transform:rotate(360deg)}}
 @keyframes rg-echo {0%,29%,100%{opacity:.45}14%{opacity:1}}
 @keyframes rg-stamp {from{opacity:0;transform:scale(.62) rotate(-10deg)}70%{opacity:1;transform:scale(1.08) rotate(2deg)}}
+
+/* Protocol 5: private role artwork and reveal effects are opt-in. */
+.protocol-art{display:inline-grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px rgba(var(--accent-rgb),.45)}
+.rg .rg-role-icon:has(.protocol-art){width:76px;height:76px;padding:4px}
+.rg .rg-avatar .protocol-art{width:36px;height:36px}
+.protocol-actions:empty{display:none}
+.protocol-actions{display:grid;gap:10px;margin:12px 0}
+.protocol-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.protocol-row span{min-width:0;overflow-wrap:anywhere}
+.protocol-row small{display:block;color:var(--muted)}
+.protocol-row button{flex:none}
+:root[data-protocol=on] .rg[data-phase=result] .rg-title{position:relative;overflow:hidden;padding:18px 4px;background:radial-gradient(ellipse at center,rgba(var(--accent-rgb),.18),transparent 74%)}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-protocol=on]:not([data-motion=off]) .rg[data-phase=result] .rg-title:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 35%,rgba(var(--accent-rgb),.28),transparent 65%);animation:protocol-scan .9s ease-out both}
+ :root[data-protocol=on]:not([data-motion=off]) .rg[data-phase=result] .protocol-art{animation:protocol-stamp .4s ease-out both;animation-delay:calc(var(--row,0)*45ms)}
+}
+@keyframes protocol-scan{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
+@keyframes protocol-stamp{from{transform:scale(.7);opacity:.2}to{transform:scale(1);opacity:1}}
+.protocol-art{position:relative}
+.protocol-emblem{position:absolute;right:2px;bottom:2px;display:grid;place-items:center;width:25px;height:25px;border:1px solid rgba(var(--accent-rgb),.7);border-radius:50%;background:#151023;color:#e6dfff}
+.rg .rg-score .protocol-emblem{display:none}

@@ -13,7 +13,7 @@
 <link rel="preload" href="noir.webp?v=40" as="image">
 <link rel="preload" href="Oswald_700Bold.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="Manrope_700Bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=40"><link rel="stylesheet" href="round.css?v=40">
+<link rel="stylesheet" href="style.css?v=50"><link rel="stylesheet" href="round.css?v=50">
 <script defer src="words-1.js"></script><script defer src="words-2.js"></script><script defer src="words-3.js"></script><script defer src="words-4.js"></script><script defer src="words-5.js"></script><script defer src="words-6.js"></script><script defer src="words-7.js"></script><script defer src="words-8.js"></script><script defer src="words-9.js"></script><script defer src="words-10.js"></script><script defer src="words-11.js?v=40"></script>
 <script defer src="expansion.js?v=40"></script>
 <script defer src="horror.js?v=40"></script>
@@ -26,8 +26,9 @@
 <script defer src="associations.js?v=40"></script>
 <script defer src="links.js?v=40"></script>
 <script defer src="avatars.js?v=40"></script>
-<script defer src="round.js?v=40"></script>
-<script defer src="game.js?v=40"></script>
+<script defer src="protocol.js?v=50"></script>
+<script defer src="round.js?v=50"></script>
+<script defer src="game.js?v=50"></script>
 </head>
 <body>
 <div id="boot" role="status" hidden>
@@ -45,6 +46,13 @@
  try{
   returning=sessionStorage.getItem('spy-ready')==='1';
   const saved=JSON.parse(localStorage.getItem('shpion-2026-v1')||'{}');
+  if(saved?.protocolLooks===true){
+    root.dataset.protocol='on';
+    const styles=['Перехват сигнала…','Расшифровка досье…','Установка защищённого канала…'];
+    const roll=Math.random(),variant=roll<.1?1:roll<.2?2:0;
+    boot.querySelector('span').textContent=styles[variant];
+    boot.dataset.variant=String(variant);
+  }
   if(saved?.motion===false)root.dataset.motion='off';
   if(['violet','lime','blue','orange'].includes(saved?.theme))root.dataset.theme=saved.theme;
  }catch{}
@@ -75,7 +83,7 @@
  <div class="skyline"><i class="beam"></i><i class="gleam"></i><i class="glow"></i></div>
 </div>
 <main id="app" class="wrap"><noscript>Включите JavaScript, чтобы начать игру.</noscript></main>
-<footer class="wrap">© 2026 Obsidian Software Works <span>Шпион 4.0.2</span></footer>
+<footer class="wrap">© 2026 Obsidian Software Works <span>Шпион 5.0</span></footer>
 <dialog id="modal" aria-labelledby="modal-heading"><div id="modal-content"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 </body></html>

@@ -582,3 +582,15 @@ dialog::backdrop{background:rgba(5,4,11,.74);-webkit-backdrop-filter:blur(8px);b
 @media(max-width:345px){
  .lib-tools .pill{font-size:11px;padding-inline:1px}
 }
+
+:root[data-protocol=on] #boot[data-variant="1"]{background:radial-gradient(ellipse at center,#282044,transparent 65%),var(--bg)}
+:root[data-protocol=on] #boot[data-variant="2"]{background:repeating-linear-gradient(0deg,#151b2340 0px,#151b2340 1px,transparent 1px,transparent 5px),radial-gradient(ellipse at center,#172e36,transparent 68%),var(--bg)}
+@media(prefers-reduced-motion:no-preference){
+ :root[data-protocol=on]:not([data-motion=off]) .group-main .symbol{animation:protocol-category .36s ease-out both}
+ :root[data-protocol=on]:not([data-motion=off]) .group-main:active .symbol{transform:scale(.91)}
+}
+@keyframes protocol-category{from{transform:translateY(4px) scale(.92);opacity:.5}to{transform:translateY(0) scale(1);opacity:1}}
+.protocol-preset{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.protocol-preset>div:first-child{min-width:0;overflow-wrap:anywhere}
+.protocol-preset .btns{gap:4px;flex-wrap:nowrap}
+.protocol-preset .btns button{flex:none;white-space:nowrap;padding-inline:10px}
