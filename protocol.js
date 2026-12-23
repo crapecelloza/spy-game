@@ -35,7 +35,5 @@ window.SpyProtocol=(()=>{
    used:Array(n).fill(false), interrogation:-1, shifted:false,
    secrets:modes.includes('secrets')?players.map((_,i)=>{const j=order[(order.indexOf(i)+1)%n];return {topic:topics[i],name:players[j],lead:topics[j]}}):[]};
  }
- const faces={civil:0,spy:1,witness:2,detective:3,joker:4,traitor:5,double:6,mute:7,judge:8,amnesiac:9,agent:10,knower:11,seeker:12,sleeper:13};
- function art(role){return '<span class="protocol-art" aria-hidden="true">'+SpyAvatars.face(faces[role]??0)+'<span class="protocol-emblem">'+icon(SpyRules.info[role]?.[4]||role,16)+'</span></span>'}
- return Object.freeze({ids,issue,deal,art});
+ return Object.freeze({ids,issue,deal});
 })();

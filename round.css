@@ -344,10 +344,7 @@
 @keyframes rg-echo {0%,29%,100%{opacity:.45}14%{opacity:1}}
 @keyframes rg-stamp {from{opacity:0;transform:scale(.62) rotate(-10deg)}70%{opacity:1;transform:scale(1.08) rotate(2deg)}}
 
-/* Protocol 5: private role artwork and reveal effects are opt-in. */
-.protocol-art{display:inline-grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px rgba(var(--accent-rgb),.45)}
-.rg .rg-role-icon:has(.protocol-art){width:76px;height:76px;padding:4px}
-.rg .rg-avatar .protocol-art{width:36px;height:36px}
+/* Optional actions and result effects. */
 .protocol-actions:empty{display:none}
 .protocol-actions{display:grid;gap:10px;margin:12px 0}
 .protocol-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
@@ -357,10 +354,30 @@
 :root[data-protocol=on] .rg[data-phase=result] .rg-title{position:relative;overflow:hidden;padding:18px 4px;background:radial-gradient(ellipse at center,rgba(var(--accent-rgb),.18),transparent 74%)}
 @media(prefers-reduced-motion:no-preference){
  :root[data-protocol=on]:not([data-motion=off]) .rg[data-phase=result] .rg-title:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 35%,rgba(var(--accent-rgb),.28),transparent 65%);animation:protocol-scan .9s ease-out both}
- :root[data-protocol=on]:not([data-motion=off]) .rg[data-phase=result] .protocol-art{animation:protocol-stamp .4s ease-out both;animation-delay:calc(var(--row,0)*45ms)}
 }
 @keyframes protocol-scan{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
-@keyframes protocol-stamp{from{transform:scale(.7);opacity:.2}to{transform:scale(1);opacity:1}}
-.protocol-art{position:relative}
-.protocol-emblem{position:absolute;right:2px;bottom:2px;display:grid;place-items:center;width:25px;height:25px;border:1px solid rgba(var(--accent-rgb),.7);border-radius:50%;background:#151023;color:#e6dfff}
-.rg .rg-score .protocol-emblem{display:none}
+
+/* The player's symbol is the only avatar. Role and word are text. */
+.rg.rg-revealed{margin-top:clamp(14px,3vh,32px)}
+.rg.rg-revealed .rg-recipient{margin:clamp(17px,3vh,27px) auto}
+.rg .rg-recipient .portrait{box-shadow:none;width:52px;height:52px}
+#app .rg .rg-open{min-height:0;border:1px solid var(--border);border-radius:18px;background:var(--panel);box-shadow:none;padding:26px 23px;gap:12px}
+.rg .rg-open:before{display:none}
+.rg .rg-open .rg-overline{display:flex;flex-direction:column;align-items:center;letter-spacing:.06em;font-size:12px;line-height:1.45;color:var(--muted)}
+.rg .rg-open .rg-overline strong{font:700 15px/1.3 Manrope,Arial,sans-serif;letter-spacing:0;text-transform:none;color:var(--ui);background:var(--rg-fade);border-radius:24px;padding:6px 15px;margin-bottom:21px}
+.rg .rg-open .rg-overline span{display:none}
+.rg .rg-open .rg-word{font-size:clamp(29px,7vw,38px);letter-spacing:-.04em;margin-top:-7px;color:var(--text)}
+.rg .rg-open .rg-category{color:var(--muted);font-size:14px;line-height:1.45}
+.rg .rg-open .rg-definition{text-align:left;line-height:1.48;padding:14px 15px;border:none;border-radius:12px;background:var(--paper);font-size:16px}
+.rg .rg-open .rg-definition small{font-size:13px;color:var(--ui)}
+.rg .rg-open p{font-size:15px;line-height:1.5;color:#cbc7d8}
+.rg button.primary{background:var(--accent);box-shadow:none}
+.rg .rg-actions button.primary{min-height:54px}
+.rg .rg-open+.rg-actions{margin-top:14px}
+@media(max-height:700px),(max-width:360px){
+ .rg.rg-revealed .rg-recipient{margin:16px auto}
+ #app .rg .rg-open{padding:19px 15px;gap:10px}
+ .rg .rg-open .rg-overline strong{margin-bottom:14px}
+ .rg .rg-open .rg-definition{font-size:15px;padding:12px}
+ .rg .rg-open p{font-size:14px}
+}

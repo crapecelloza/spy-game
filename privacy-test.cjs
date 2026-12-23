@@ -2,7 +2,7 @@
 function privacyTests(load){
  const check=(v,m)=>{if(!v)throw Error(m)};
  function setup(modes=[],roles=[],spies=1){
-  const events={},winEvents={},timeouts=new Map();let seq=0,html='',entry=null,fields={},finale=null;
+  const events={},winEvents={},timeouts=new Map();let seq=0,html='',entry=null,fields={};
   const math=Object.create(Math);math.random=()=>0.42;
   const window={addEventListener:(k,f)=>winEvents[k]=f};
   const document={hidden:false,addEventListener:(k,f)=>events[k]=f,querySelectorAll:()=>[],
@@ -21,12 +21,6 @@ function privacyTests(load){
   exec(load('rules.js'));globals.SpyRules=window.SpyRules;
   exec(load('protocol.js'));globals.SpyProtocol=window.SpyProtocol;
   exec(load('dealing.js'));globals.SpyDeal=window.SpyDeal;
-  exec(load('feature.js'));
-  globals.SpyArt=window.SpyArt;
-  const tiles=['civil','spy','agent','sleeper','knower','seeker',...globals.SpyRules.roles].map(window.SpyArt.tile);
-  check(tiles.every(Boolean)&&new Set(tiles).size===14,'distinct role illustrations');
-  check(new Set(Array.from({length:30},(_,i)=>window.SpyArt.photo(i))).size===30,'distinct player portraits');
-  globals.SpyFinale=window.SpyFinale={show(options){check(entry&&phase('result'),'save before reveal');finale=options}};
   exec(load('round.js'));
   const api=window.RoundGame;
   const players=['Анна','Борис','Вера','Глеб','Дина','Егор'];
@@ -45,14 +39,12 @@ function privacyTests(load){
   const vote=i=>{assertPhase('cover');click('open');assertPhase('ballot');click('pick',i);click('submit')};
   const submitGuess=value=>{fields['#guess-word'].value=value;events.submit({target:{id:'rg-guess'},preventDefault(){}})};
   return {api,events,winEvents,document,players,start,deal,hold,click,vote,submitGuess,assertPhase,
-   html:()=>html,entry:()=>entry,finale:()=>finale,art:window.SpyArt,field:k=>fields[k],hide:()=>{document.hidden=true;events.visibilitychange();document.hidden=false;events.visibilitychange()}};
+   html:()=>html,entry:()=>entry,field:k=>fields[k],hide:()=>{document.hidden=true;events.visibilitychange();document.hidden=false;events.visibilitychange()}};
  }
  // Private card still closes when the device is backgrounded.
  {
   const x=setup();x.start();x.hold();check(x.html().includes('rg-revealed'),'card visible');
-  check(x.html().includes('role-art'),'private portrait present');
   x.hide();check(!x.html().includes('rg-revealed'),'card concealed');
-  check(!x.html().includes('role-art'),'private art removed immediately');
   check(!x.html().includes('Ёлка'),'word absent from covered screen');
   x.hold();check(x.html().includes('rg-revealed'),'same player can reopen');
  }
@@ -68,7 +60,7 @@ function privacyTests(load){
   check(!x.html().includes('aria-pressed="true"'),'no restored selection');
   x.click('pick',spy===1?0:spy);x.click('submit');
   for(let i=2;i<x.players.length;i++)x.vote(i===spy?0:spy);
-  x.assertPhase('result');check(x.entry().winners.length===5,'classic civil win');check(x.finale().caught,'reveal after vote');
+  x.assertPhase('result');check(x.entry().winners.length===5,'classic civil win');
   check(x.html().includes('5 голосов'),'all five confirmed civil votes counted');
  }
  // Repeat the privacy reset during a multi-select ballot and other conceal paths.
@@ -101,7 +93,6 @@ function privacyTests(load){
   check(!x.entry(),'no result from discarded draft');
   x.submitGuess(correct?'  елка ':'неверно');x.assertPhase('result');
   check(x.entry().winners.length===(correct?1:5),'classic guess result unchanged');
-  check(x.finale().guessed&&!x.finale().caught,'voluntary guess distinct from a vote');
  }
  // A tie still starts a fresh ballot and two ties award the spies the win.
  {
@@ -120,17 +111,6 @@ function privacyTests(load){
   x.assertPhase('guess');check(x.html().includes('Последний шанс'),'last chance offered');
   x.field('#guess-word').value='секрет';x.winEvents.pagehide();check(!x.field('#guess-word').value,'last chance draft cleared');
   x.submitGuess(correct?'Ёлка':'неверно');x.assertPhase('result');check(x.entry().winners.length===(correct?1:5),'last chance result');
-  check(x.finale().guessed&&x.finale().caught,'last chance follows exposure');
- }
- {
-  const x=setup(['sleeper']);x.start();
-  for(let i=0;i<x.players.length;i++){
-    check(!x.html().includes('role-art'),'identical cover');
-    x.hold();check(x.html().includes(x.art.tile('civil')),'sleeper retains civil illustration');
-    x.click('hide');
-  }
-  x.click('vote');x.click('open');
-  check(!x.html().includes('role-art'),'no private illustration on ballot');
  }
  return 'Privacy smoke tests passed: card, ballot, witness, multi-select, runoff, classic guess, last chance.';
 }

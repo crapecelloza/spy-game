@@ -1,19 +1,18 @@
 <!doctype html>
-<html lang="ru" data-theme="noir">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d0e11">
+<meta name="theme-color" content="#0b0a12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Шпион — игра для компании от 3 до 30 человек на одном телефоне. Секретные слова, тайные роли и голосование.">
 <title>Шпион — игра для компании</title>
-<link rel="manifest" href="manifest.json?v=52">
+<link rel="manifest" href="manifest.json?v=521">
 <link rel="icon" href="icon.png?v=40"><link rel="apple-touch-icon" href="icon.png?v=40">
-<link rel="preload" href="poster.webp?v=52" as="image">
 <link rel="preload" href="Oswald_700Bold.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="Manrope_700Bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=52"><link rel="stylesheet" href="round.css?v=52">
+<link rel="stylesheet" href="style.css?v=521"><link rel="stylesheet" href="round.css?v=521">
 <script defer src="words-1.js"></script><script defer src="words-2.js"></script><script defer src="words-3.js"></script><script defer src="words-4.js"></script><script defer src="words-5.js"></script><script defer src="words-6.js"></script><script defer src="words-7.js"></script><script defer src="words-8.js"></script><script defer src="words-9.js"></script><script defer src="words-10.js"></script><script defer src="words-11.js?v=40"></script>
 <script defer src="expansion.js?v=40"></script>
 <script defer src="horror.js?v=40"></script>
@@ -25,17 +24,12 @@
 <script defer src="alternatives.js?v=40"></script>
 <script defer src="associations.js?v=40"></script>
 <script defer src="links.js?v=40"></script>
-<script defer src="avatars.js?v=40"></script>
-<script defer src="protocol.js?v=501"></script>
-<link rel="stylesheet" href="cinema.css?v=52">
-<script defer src="cinema.js?v=52"></script>
-<link rel="stylesheet" href="board.css?v=52">
-<link rel="stylesheet" href="feature.css?v=52">
-<link rel="stylesheet" href="studio.css?v=52">
-<script defer src="studio.js?v=52"></script>
-<script defer src="feature.js?v=52"></script>
-<script defer src="round.js?v=52"></script>
-<script defer src="game.js?v=52"></script>
+<script defer src="avatars.js?v=521"></script>
+<script defer src="protocol.js?v=521"></script>
+<link rel="stylesheet" href="cinema.css?v=521">
+<script defer src="cinema.js?v=521"></script>
+<script defer src="round.js?v=521"></script>
+<script defer src="game.js?v=521"></script>
 </head>
 <body>
 <div id="boot" role="region" aria-label="Загрузка игры" hidden>
@@ -54,7 +48,7 @@
  let waiting=true,returning=false,skipped=false;
  skip.onclick=()=>{skipped=true;boot.hidden=true;progress.hidden=false};
  try{
-  returning=sessionStorage.getItem('spy-ready')==='5.2';
+  returning=sessionStorage.getItem('spy-ready')==='1';
   const saved=JSON.parse(localStorage.getItem('shpion-2026-v1')||'{}');
   if(saved?.protocolLooks===true){
     root.dataset.protocol='on';
@@ -65,7 +59,7 @@
     boot.dataset.variant=String(variant);
   }
   if(saved?.motion===false)root.dataset.motion='off';
-  if(['noir','violet','lime','blue','orange'].includes(saved?.theme))root.dataset.theme=saved.theme;
+  if(['violet','lime','blue','orange','noir'].includes(saved?.theme))root.dataset.theme=saved.theme;
  }catch{}
  const open=()=>{if(waiting&&!skipped)boot.hidden=false};
  const fail=()=>{
@@ -75,15 +69,12 @@
   retry.hidden=false;retry.onclick=()=>location.reload();
  };
  const timeout=setTimeout(fail,18000);
- if(returning)setTimeout(open,200);else open();
+ setTimeout(open,returning?450:250);
  document.addEventListener('DOMContentLoaded',()=>{
   clearTimeout(timeout);
   if(!document.querySelector('#app .banner')){fail();return}
   waiting=false;progress.remove();
-  try{sessionStorage.setItem('spy-ready','5.2')}catch{}
-  if(!skipped&&!returning&&window.SpyStudio&&root.dataset.motion!=='off'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-    boot.remove();window.SpyStudio.play({manual:false});return;
-  }
+  try{sessionStorage.setItem('spy-ready','1')}catch{}
   if(boot.hidden||root.dataset.motion==='off'||window.matchMedia('(prefers-reduced-motion: reduce)').matches){boot.remove();return}
   boot.setAttribute('aria-hidden','true');
   boot.classList.add('ready');
@@ -94,11 +85,10 @@
 </script>
 <header id="header"></header>
 <div class="scene" aria-hidden="true">
- <div class="skyline"></div>
  <div class="cine-rain"></div><div class="cine-fog"></div><div class="cine-vhs"></div>
 </div>
 <main id="app" class="wrap"><noscript>Включите JavaScript, чтобы начать игру.</noscript></main>
-<footer class="wrap"><button type="button" class="cine-brand" data-action="studio" aria-label="Об Obsidian Software Works"><span>© 2026 Obsidian Software Works</span></button><span>Шпион 5.2</span></footer>
+<footer class="wrap"><button type="button" class="cine-brand" data-action="studio" aria-label="Об Obsidian Software Works"><span class="cine-monogram" aria-hidden="true"><i></i><b>OSW</b></span><span>© 2026 Obsidian Software Works</span></button><span>Шпион 5.2.1</span></footer>
 <dialog id="modal" aria-labelledby="modal-heading"><div id="modal-content"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 </body></html>

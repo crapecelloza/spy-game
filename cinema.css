@@ -28,7 +28,6 @@ footer.wrap>span:last-child{white-space:nowrap;align-self:center}
 #boot[data-variant="3"] .ident b{letter-spacing:.14em}
 .cine-classified{font:700 10px/1.2 Manrope,sans-serif;letter-spacing:.10em;color:#e9a1a1;border:1px solid #ce708280;padding:5px 8px;transform:rotate(-5deg);border-radius:4px;max-width:90%;text-align:center;position:absolute;bottom:15%;left:50%;transform:translateX(-50%) rotate(-5deg)}
 :root[data-protocol=on] .rg .rg-open{border-radius:5px 18px 18px 18px;background:linear-gradient(145deg,rgba(var(--accent-rgb),.07),transparent 56%),var(--panel)}
-.cine-file-tab{position:relative;align-self:stretch;text-align:left;font-size:9px;font-weight:700;letter-spacing:.14em;color:var(--muted);padding:0 0 6px;border-bottom:1px dashed var(--border)}
 .cine-word-wrap{position:relative;width:100%;isolation:isolate}
 .cine-decode{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:var(--accent);font:700 clamp(20px,7vw,34px)/1.2 Manrope,sans-serif;letter-spacing:.08em;opacity:0;overflow:hidden}
 .cine-decode span{grid-row:1;grid-column:1;opacity:0}
@@ -55,14 +54,12 @@ footer.wrap>span:last-child{white-space:nowrap;align-self:center}
  :root:not([data-motion=off]) .cine-decode span:nth-child(1){animation:cine-code .15s 0s both}
  :root:not([data-motion=off]) .cine-decode span:nth-child(2){animation:cine-code .15s .13s both}
  :root:not([data-motion=off]) .cine-decode span:nth-child(3){animation:cine-code .15s .26s both}
- :root:not([data-motion=off]) .cine-file-tab{animation:cine-panel .36s ease both}
  :root:not([data-motion=off]) .cine-interrogation{animation:cine-lamp .7s ease-out both}
  :root:not([data-motion=off]) .cine-stamp,:root:not([data-motion=off]) .cine-exposed{animation:cine-stamp .45s cubic-bezier(.2,.8,.25,1) both}
  :root:not([data-motion=off]) .cine-exposed{animation-delay:calc(.12s + var(--row,0)*45ms)}
  :root:not([data-motion=off]) .rg-option[aria-pressed=true]:before{animation:cine-thread .21s ease both}
  :root:not([data-motion=off]) .cine-rekey .rg-art{animation:cine-key .48s ease-out both}
  :root:not([data-motion=off]) .cine-rekey-label{animation:cine-panel .45s ease both}
- :root[data-cinema=max]:not([data-motion=off]) .rg-open .protocol-art{animation:cine-portrait .6s ease both}
  :root[data-cinema=max]:not([data-motion=off]) .cine-outcome[data-outcome=spy] .cine-stamp{animation:cine-glitch .6s ease-out both}
  :root[data-protocol=on]:not([data-motion=off]) .rg:not(.rg-holding) .rg-deck:before{animation:cine-shuffle-left .5s ease both}
  :root[data-protocol=on]:not([data-motion=off]) .rg:not(.rg-holding) .rg-deck:after{animation:cine-shuffle-right .5s ease both}
@@ -81,7 +78,6 @@ footer.wrap>span:last-child{white-space:nowrap;align-self:center}
 @keyframes cine-stamp{from{opacity:0;transform:scale(1.3) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(-3deg)}}
 @keyframes cine-thread{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes cine-key{from{opacity:.35;transform:translateY(12px) scale(.9)}to{opacity:1;transform:none}}
-@keyframes cine-portrait{from{transform:scale(.88) translateY(3px)}to{transform:none}}
 @keyframes cine-glitch{0%{opacity:0;transform:translateX(-7px)}35%{opacity:.7;transform:translateX(3px)}70%{opacity:.97;transform:rotate(-5deg)}100%{opacity:1;transform:rotate(-3deg)}}
 @keyframes cine-shuffle-left{0%{transform:translate(10%,0) rotate(5deg)}60%{transform:translate(-15%,5%) rotate(-17deg)}100%{transform:translate(var(--offset),5.4%) rotate(var(--angle))}}
 @keyframes cine-shuffle-right{0%{transform:translate(-10%,0) rotate(-5deg)}60%{transform:translate(15%,5%) rotate(17deg)}100%{transform:translate(var(--offset),5.4%) rotate(var(--angle))}}
