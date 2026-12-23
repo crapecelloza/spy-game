@@ -48,6 +48,26 @@ function privacyTests(load){
   check(!x.html().includes('Ёлка'),'word absent from covered screen');
   x.hold();check(x.html().includes('rg-revealed'),'same player can reopen');
  }
+ // A player can manually hide a card without handing off the device.
+ {
+  const x=setup();x.start();
+  for(let i=0;i<x.players.length;i++){
+   x.assertPhase('deal');
+   check(x.html().includes(x.players[i]),'correct recipient');
+   check(!x.html().includes('data-round="conceal-card"'),'conceal only when open');
+   x.hold();const opened=x.html();
+   check(opened.includes('data-round="conceal-card"'),'manual conceal available');
+   x.click('conceal-card',0,false);check(x.html()===opened,'stale button ignored');
+   x.click('conceal-card');x.assertPhase('deal');
+   check(x.html().includes(x.players[i]),'same recipient after conceal');
+   check(!x.html().includes('rg-revealed')&&!x.html().includes('Ёлка')&&!x.html().includes('Дерево'),'secret removed');
+   x.click('hide');x.assertPhase('deal');x.click('conceal-card');
+   x.click('request-reveal');check(!x.html().includes('rg-revealed'),'reveal confirmation remains private');
+   x.click('confirm-reveal');check(x.html()===opened,'same private card restored');
+   x.click('hide');
+  }
+  x.assertPhase('talk');x.click('vote');x.assertPhase('cover');
+ }
  // Two-step alternative: a first tap never shows the secret, and stale confirmations cannot reveal it.
  {
   const x=setup();x.start();

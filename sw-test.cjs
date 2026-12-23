@@ -17,7 +17,7 @@ async function swTests(source, URLClass=URL){
   const RequestClass=class {constructor(url,options){this.url=url.href;this.cache=options.cache}};
   new Function('self','caches','fetch','URL','Request','setTimeout','clearTimeout',source)(self,caches,fetch,URLClass,RequestClass,fn=>{timers.set(++seq,fn);return seq},id=>timers.delete(id));
   function fire(name,req){let promise;handlers[name]({request:req,respondWith:p=>promise=p,waitUntil:p=>promise=p});return promise}
-  const asset={url:scope+'game.js?v=525',method:'GET',mode:'cors'};
+  const asset={url:scope+'game.js?v=527',method:'GET',mode:'cors'};
   const nav={url:scope,method:'GET',mode:'navigate'};
   return {hit,online,asset,nav,fire,deleted,requests,timers,mode:v=>mode=v,network:v=>network=v,cleanup:v=>cleanup=v,calls:()=>calls,claimed:()=>claimed,skipped:()=>skipped};
  }
@@ -54,6 +54,7 @@ async function swTests(source, URLClass=URL){
   check(x.requests.length>0&&x.requests.every(r=>r.cache==='reload'),'precache requests: '+x.requests.length);
   check(new Set(x.requests.map(r=>r.url)).size===x.requests.length,'unique cache assets');
   check(x.requests.some(r=>r.url===x.asset.url),'versioned game cached');
+  check(x.requests.some(r=>r.url===scope+'round.js?v=527'),'versioned round cached');
   await x.fire('activate');check(x.claimed(),'activate claims clients');
   check(x.deleted.join(',')==='shpion-previous','only obsolete game cache removed');count++;
   check(x.fire('fetch',{...x.asset,method:'POST'})===undefined,'POST ignored');

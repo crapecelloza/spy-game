@@ -480,7 +480,7 @@ function preferences(){
  ${button('close','Готово','primary full')}`);
 }
 function showStudio(){
- show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.2.4</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
+ show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.2.7</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
 }
 function help(){
  show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. У каждого игрока своя аватарка агента. Она не выдаёт роль. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>

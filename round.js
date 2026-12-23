@@ -186,7 +186,7 @@ window.RoundGame = (() => {
         ${s.protocol.secrets.length?`<div class="rg-definition"><small>Личный секрет</small>Ваша тема — ${safe(s.protocol.secrets[s.index].topic)}.<br>Тема игрока ${safe(s.protocol.secrets[s.index].name)} — ${safe(s.protocol.secrets[s.index].lead)}.</div>`:''}
         <p>${sub}</p>${role==='detective'?detective():''}</section>`
         : covered()}
-      <div class="rg-actions">${s.opened?btn(glyph('eyeOff')+(last?(s.second?'Скрыть и продолжить':'Скрыть и начать раунд'):'Скрыть и передать'),'hide'):s.confirmReveal?
+      <div class="rg-actions">${s.opened?btn(glyph('eyeOff')+(last?(s.second?'Скрыть и продолжить':'Скрыть и начать раунд'):'Скрыть и передать'),'hide')+btn('Скрыть карточку без передачи','conceal-card','secondary'):s.confirmReveal?
         btn('Показать роль','confirm-reveal')+btn('Отмена','cancel-reveal','ghost'):
         btn('<span>'+glyph('eye')+'Удерживайте, чтобы открыть</span>','show','primary rg-hold')+btn('Открыть без удержания','request-reveal','ghost')}
       ${s.opened?'':leave}</div>`;
@@ -483,6 +483,7 @@ window.RoundGame = (() => {
       } else if(action==='confirm-reveal'&&s.confirmReveal){
         cancelHold();openCard(b);
       }
+      else if(action==='conceal-card'&&s.opened){conceal();}
       else if(action==='hide'&&s.opened){feedback('tap');nextCard();}
       else if(action==='inspect'&&s.opened&&s.roles[s.index]==='detective'&&s.checked===-1&&!s.second){
         const target=document.querySelector('#rg-target').value;
