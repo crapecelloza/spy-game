@@ -1,4 +1,4 @@
-const CACHE='shpion-v524-cache2-github';
+const CACHE='shpion-v524-cache3-github';
 const ASSETS=[
  './index.html','./noir.webp?v=523','./poster.webp?v=523','./style.css?v=523','./round.css?v=521',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
@@ -15,7 +15,12 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- await Promise.all((await caches.keys()).filter(name=>name.startsWith('shpion-')&&name!==CACHE).map(name=>caches.delete(name)));
+ // A storage cleanup failure must not prevent the new, precached worker
+ // from taking control. Old game caches can be cleaned on a later update.
+ try{
+  const names=await caches.keys();
+  await Promise.allSettled(names.filter(name=>name.startsWith('shpion-')&&name!==CACHE).map(name=>caches.delete(name)));
+ }catch{}
  await self.clients.claim();
 })()));
 // CacheStorage can be temporarily unavailable (e.g. storage errors on mobile).

@@ -5,21 +5,21 @@ async function swTests(source, URLClass=URL){
  let count=0;
  function setup(){
   const handlers={},deleted=[],requests=[],timers=new Map();
-  let seq=0,mode='hit',network='ok',calls=0,claimed=false,skipped=false,cacheName;
+  let seq=0,mode='hit',network='ok',cleanup='ok',calls=0,claimed=false,skipped=false,cacheName;
   const hit={ok:true,kind:'cached'},online={ok:true,kind:'network'};
   const self={registration:{scope},addEventListener:(name,fn)=>handlers[name]=fn,
    skipWaiting:async()=>{skipped=true},clients:{claim:async()=>{claimed=true}}};
   const cache={match:async()=>{if(mode==='match-error')throw Error('cache match');return mode==='miss'?undefined:hit},
    addAll:async list=>requests.push(...list)};
   const caches={open:async name=>{cacheName=name;if(mode==='open-error')throw Error('cache open');return cache},
-   keys:async()=>['shpion-previous','unrelated',cacheName],delete:async name=>deleted.push(name)};
+   keys:async()=>{if(cleanup==='keys-error')throw Error('cache keys');return ['shpion-previous','unrelated',cacheName]},delete:async name=>{if(cleanup==='delete-error')throw Error('cache delete');deleted.push(name)}};
   const fetch=async()=>{calls++;if(network==='offline')throw Error('offline');if(network==='slow')return new Promise(()=>{});if(network==='bad')return {ok:false};return online};
   const RequestClass=class {constructor(url,options){this.url=url.href;this.cache=options.cache}};
   new Function('self','caches','fetch','URL','Request','setTimeout','clearTimeout',source)(self,caches,fetch,URLClass,RequestClass,fn=>{timers.set(++seq,fn);return seq},id=>timers.delete(id));
   function fire(name,req){let promise;handlers[name]({request:req,respondWith:p=>promise=p,waitUntil:p=>promise=p});return promise}
   const asset={url:scope+'game.js?v=524',method:'GET',mode:'cors'};
   const nav={url:scope,method:'GET',mode:'navigate'};
-  return {hit,online,asset,nav,fire,deleted,requests,timers,mode:v=>mode=v,network:v=>network=v,calls:()=>calls,claimed:()=>claimed,skipped:()=>skipped};
+  return {hit,online,asset,nav,fire,deleted,requests,timers,mode:v=>mode=v,network:v=>network=v,cleanup:v=>cleanup=v,calls:()=>calls,claimed:()=>claimed,skipped:()=>skipped};
  }
  async function assetCase(mode,expected,networkCalls){
   const x=setup();x.mode(mode);
@@ -56,6 +56,13 @@ async function swTests(source, URLClass=URL){
   check(x.deleted.join(',')==='shpion-previous','only obsolete game cache removed');count++;
   check(x.fire('fetch',{...x.asset,method:'POST'})===undefined,'POST ignored');
   check(x.fire('fetch',{...x.asset,url:'https://other.test/game.js'})===undefined,'external URL ignored');count++;
+ }
+ // Activation must still take control when only obsolete-cache cleanup fails.
+ for(const cleanup of ['keys-error','delete-error']){
+  const x=setup();await x.fire('install');x.cleanup(cleanup);
+  await x.fire('activate');check(x.claimed(),cleanup+' does not block activation');
+  x.network('offline');check(await x.fire('fetch',x.asset)===x.hit,cleanup+' offline assets remain available');
+  check(await x.fire('fetch',x.nav)===x.hit,cleanup+' offline navigation remains available');count++;
  }
  return count+' service worker scenarios passed';
 }
