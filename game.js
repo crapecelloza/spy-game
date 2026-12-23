@@ -658,8 +658,9 @@ document.addEventListener('submit',e=>{
  if(f.id==='add-player'&&db.players.length<30){
   let name=$('#new-player').value.trim(),j=db.players.length+1;
   const keepTyping=!!name||document.activeElement===$('#new-player');
-  if(!name){while(db.players.includes('Игрок '+j))j++;name='Игрок '+j}
-  if(db.players.some(w=>normal(w)===normal(name))){toast('Игрок с этим именем уже есть');return}
+  const taken=new Set(db.players.map(normal));
+  if(!name){while(taken.has(normal('Игрок '+j)))j++;name='Игрок '+j}
+  if(taken.has(normal(name))){toast('Игрок с этим именем уже есть');return}
   db.players.push(name);save();render();const list=$('.roster');list.scrollTop=list.scrollHeight;list.lastElementChild?.classList.add('arrived');
   if(keepTyping)$('#new-player').focus({preventScroll:true});
  }
