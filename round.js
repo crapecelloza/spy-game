@@ -124,7 +124,7 @@ window.RoundGame = (() => {
         <div class="rg-art">${engraving}<div class="rg-seal" aria-hidden="true">${voting?glyph('vote',44):logo}</div>
           <h2>${caption}</h2></div>
       </div>
-      <p>${glyph('lock',15)}${voting?'Голосуйте, пока никто не видит экран.':'Убедитесь, что экран видите только вы.'}</p>
+      <p>${glyph('lock',15)}${voting?'Голосуйте, пока никто не видит экран. При закрытии бюллетеня неподтверждённый выбор сбрасывается.':'Убедитесь, что экран видите только вы.'}</p>
     </section>`;
   }
   function radar(content){
@@ -267,8 +267,8 @@ window.RoundGame = (() => {
     return `<div class="rg-title"><div class="rg-role-icon">${glyph('spy',30)}</div><h1>${s.lastGuess?'Последний шанс':'Догадка шпиона'}</h1><p>${s.lastGuess?'Шпион разоблачён. Теперь у него одна попытка спастись.':'У команды шпионов одна попытка. Ошибка принесёт победу мирным.'}</p></div>
       <form class="panel rg-panel" id="rg-guess" autocomplete="off">
         <label for="guess-word">Какое слово загадано?</label>
-        <input id="guess-word" required maxlength="250" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Слово или фраза">
-        <p>Регистр, лишние пробелы, «е» и «ё» не влияют на ответ.</p>
+        <input id="guess-word" required maxlength="250" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="Слово или фраза">
+        <p>Регистр, лишние пробелы, «е» и «ё» не влияют на ответ. При сворачивании игры черновик очищается, попытка не расходуется.</p>
         <button type="submit" class="primary">Проверить ответ</button>
       </form><div class="rg-actions"> ${s.lastGuess?btn('Признать поражение','give-up','secondary'):btn('Вернуться к обсуждению','back','ghost')}</div>`;
   }
@@ -563,7 +563,15 @@ window.RoundGame = (() => {
     cancelHold();
     if(!s)return;
     if(s.page==='deal'&&s.opened){s.opened=false;paint();}
-    else if(s.page==='ballot'){s.page='cover';paint();}
+    else if(s.page==='ballot'){
+      // Never restore an unsubmitted ballot after the private screen is closed.
+      // The witness dropdown is discarded by repainting, too.
+      s.ballot=[];s.page='cover';paint();
+    } else if(s.page==='guess'){
+      // A draft is not an attempt. Do not retain it in a backgrounded screen.
+      const field=document.querySelector('#guess-word');
+      if(field){field.value='';field.blur();}
+    }
   }
   document.addEventListener('visibilitychange',()=>document.hidden?conceal():tick());
   window.addEventListener('blur',conceal);
