@@ -1,4 +1,4 @@
-const CACHE='shpion-v524-cache4-github';
+const CACHE='shpion-v524-cache5-github';
 const ASSETS=[
  './index.html','./noir.webp?v=523','./poster.webp?v=523','./style.css?v=523','./round.css?v=521',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
@@ -40,11 +40,20 @@ async function navigate(req){
    .then(()=>fallback).then(response=>response||network)]);
  }finally{clearTimeout(timeout)}
 }
+// A hung cache read must not stop scripts and styles from loading online.
+async function asset(req){
+ let timeout;
+ try{
+  const response=await Promise.race([cached(req),new Promise(resolve=>{timeout=setTimeout(resolve,3000)})]);
+  if(response)return response;
+ }finally{clearTimeout(timeout)}
+ return fetch(req);
+}
 self.addEventListener('fetch',event=>{
  const req=event.request;
  if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return;
  if(req.mode==='navigate'){
   event.respondWith(navigate(req));return;
  }
- if(urls.has(req.url))event.respondWith((async()=>await cached(req)||fetch(req))());
+ if(urls.has(req.url))event.respondWith(asset(req));
 });

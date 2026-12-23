@@ -57,6 +57,22 @@ async function swTests(source, URLClass=URL){
   check(x.fire('fetch',{...x.asset,method:'POST'})===undefined,'POST ignored');
   check(x.fire('fetch',{...x.asset,url:'https://other.test/game.js'})===undefined,'external URL ignored');count++;
  }
+ // A stalled cache must not stop online JavaScript or stylesheet loading.
+ for(const mode of ['stalled','open-stalled']){
+  const x=setup();x.mode(mode);
+  const pending=x.fire('fetch',x.asset);
+  check(x.timers.size===1&&x.calls()===0,mode+' asset cache deadline');
+  for(const fn of x.timers.values())fn();
+  check(await pending===x.online,mode+' asset falls back to network');
+  check(x.calls()===1&&x.timers.size===0,mode+' asset timer cleared');count++;
+ }
+ {
+  const x=setup();x.mode('stalled');x.network('offline');
+  const pending=x.fire('fetch',x.asset);
+  for(const fn of x.timers.values())fn();
+  let failed=false;try{await pending}catch{failed=true}
+  check(failed&&!x.timers.size,'stalled offline asset fails instead of hanging');count++;
+ }
  // Navigation must not wait for a stuck cache when the network is healthy.
  for(const mode of ['stalled','open-stalled']){
   const x=setup();x.mode(mode);
