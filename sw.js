@@ -1,4 +1,4 @@
-const CACHE='shpion-v401-github';
+const CACHE='shpion-v402-github';
 const ASSETS=[
  './index.html','./style.css?v=40','./round.css?v=40','./noir.webp?v=40',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
@@ -18,14 +18,21 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
  await Promise.all((await caches.keys()).filter(name=>name.startsWith('shpion-')&&name!==CACHE).map(name=>caches.delete(name)));
  await self.clients.claim();
 })()));
+async function navigate(req){
+ const index=new URL('./index.html',self.registration.scope).href;
+ const fallback=await caches.open(CACHE).then(cache=>cache.match(index)).catch(()=>undefined);
+ if(!fallback)return fetch(req);
+ let timeout;
+ try{
+  const response=await Promise.race([fetch(req),new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),3000)})]);
+  return response?.ok?response:fallback;
+ }catch{return fallback}finally{clearTimeout(timeout)}
+}
 self.addEventListener('fetch',event=>{
  const req=event.request;
  if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return;
  if(req.mode==='navigate'){
-  event.respondWith((async()=>{
-   try{const response=await fetch(req);if(response.ok)return response}catch{}
-   return (await caches.open(CACHE)).match('./index.html');
-  })());return;
+  event.respondWith(navigate(req));return;
  }
  if(urls.has(req.url))event.respondWith((async()=>await (await caches.open(CACHE)).match(req)||fetch(req))());
 });
