@@ -22,6 +22,17 @@ function deckTests(source){
  check(d.draw([filtered],'all','single',new Set(),true)===null,'format filter cannot create false pair');count++;
  const phrase=d.draw([filtered],'all','phrase',new Set(),false);
  check(phrase&&phrase.word==='Красное море','classic phrase filter preserved');count++;
+ // A guess accepts all dash variants and spaces around them; alternate cards must not be equivalent.
+ const dashed=group('c5',['Научно-фантастический','Научно — фантастический','научно‑фантастический']);
+ const keep=new Set(['научно-фантастический']);
+ check(d.draw([dashed],'all','all',keep,true)===null,'dash variants cannot form a pair');
+ check(keep.has('научно-фантастический'),'existing persisted key kept');count++;
+ const dashMixed=group('c6',[...dashed.words,'Документальный']);
+ const dp=d.draw([dashed,dashMixed],'all','all',new Set(),true);
+ check(dp.groupId==='c6'&&dp.decoy==='Документальный','skip equivalent nearby alternatives');count++;
+ const reverse=d.draw([dashMixed],'all','all',new Set(dashed.words.map(d.key)),true);
+ check(reverse.word==='Документальный'&&reverse.decoy!=='Документальный','alternate exists from other direction');count++;
+ check(d.key('Научно — фантастический')==='научно — фантастический','stored keys unchanged');count++;
  return count+' deck scenarios passed';
 }
 if(typeof module!=='undefined'&&module.exports){

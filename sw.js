@@ -1,10 +1,10 @@
-const CACHE='shpion-v5210-cache1-github';
+const CACHE='shpion-v5211-cache1-github';
 const ASSETS=[
  './index.html','./noir.webp?v=523','./poster.webp?v=523','./style.css?v=523','./round.css?v=521',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
  ...Array.from({length:10},(_,i)=>'./words-'+(i+1)+'.js'),
  './words-11.js?v=40','./expansion.js?v=40','./horror.js?v=40','./word-descriptions.js?v=40',
- './deck.js?v=526','./clues.js?v=40','./dealing.js?v=40','./rules.js?v=40','./alternatives.js?v=40','./associations.js?v=40',
+ './deck.js?v=5211','./clues.js?v=40','./dealing.js?v=40','./rules.js?v=40','./alternatives.js?v=40','./associations.js?v=40',
  './links.js?v=40','./avatars.js?v=523','./protocol.js?v=521','./cinema.css?v=521','./cinema.js?v=521','./round.js?v=529','./game.js?v=528',
  './icon.png?v=40','./icon-512.png?v=40','./manifest.json?v=521'
 ];

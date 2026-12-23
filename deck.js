@@ -3,6 +3,10 @@
 // Store stable group/position references for built-ins and literal keys for custom words.
 const Deck=(()=>{
  const key=w=>String(w).toLowerCase().trim().replace(/ё/g,'е').replace(/\s+/gu,' ');
+ // Distinct cards must also be distinct under the round's accepted guess spelling.
+ // Keep persisted word keys and built-in references unchanged.
+ const guessKey=w=>key(w).replace(/[‐‑‒–—−-]/g,'-').replace(/\s*-\s*/g,'-');
+ const different=(a,b)=>guessKey(a.word)!==guessKey(b.word);
  const cache=new WeakMap(),refs=new Map(),builtin=window.BUILTIN_GROUPS;
  function index(g){
   let cached=cache.get(g);
@@ -50,13 +54,13 @@ const Deck=(()=>{
  const random=a=>a[Math.floor(Math.random()*a.length)];
  function alternate(pool,entry){
   // Nearby items in the original collections are semantically grouped.
-  const at=pool.indexOf(entry), candidates=pool.slice(Math.max(0,at-8),at+9).filter(e=>e.n!==entry.n);
+  const at=pool.indexOf(entry), candidates=pool.slice(Math.max(0,at-8),at+9).filter(e=>different(e,entry));
   const tokens=entry.n.split(/[\s—]+/u).filter(t=>t.length>=4);
   const close=candidates.filter(e=>tokens.some(t=>e.n.split(/\s+/u).includes(t)));
-  return random(close.length?close:candidates.length?candidates:pool.filter(e=>e.n!==entry.n));
+  return random(close.length?close:candidates.length?candidates:pool.filter(e=>different(e,entry)));
  }
  function draw(groups,d,f,used,needDouble=false){
-  let options=groups.map(g=>({g,pool:filtered(g,d,f)})).filter(o=>o.pool.length>0&&(!needDouble||o.pool.some(e=>e.n!==o.pool[0].n)));
+  let options=groups.map(g=>({g,pool:filtered(g,d,f)})).filter(o=>o.pool.length>0&&(!needDouble||o.pool.some(e=>different(e,o.pool[0]))));
   if(!options.length)return null;
   let available=options.filter(o=>o.pool.some(e=>!used.has(e.n)));
   if(!available.length){
