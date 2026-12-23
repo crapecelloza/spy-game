@@ -6,7 +6,8 @@ const Deck=(()=>{
  // Distinct cards must also be distinct under the round's accepted guess spelling.
  // Keep persisted word keys and built-in references unchanged.
  const guessKey=w=>key(w).replace(/[‐‑‒–—−-]/g,'-').replace(/\s*-\s*/g,'-');
- const different=(a,b)=>guessKey(a.word)!==guessKey(b.word);
+ const distinctWords=(a,b)=>guessKey(a)!==guessKey(b);
+ const different=(a,b)=>distinctWords(a.word,b.word);
  const cache=new WeakMap(),refs=new Map(),builtin=window.BUILTIN_GROUPS;
  function index(g){
   let cached=cache.get(g);
@@ -77,5 +78,5 @@ const Deck=(()=>{
   const explain=w=>g.explain?.(w)||WordDescriptions.describe(w,g);
   return {word:picked.word,description:explain(picked.word),group:g.name,groupId:g.id,decoy:other?.word,decoyDescription:other?explain(other.word):''};
  }
- return {key,filtered,count,draw,serialize,restore,size,invalidate:g=>cache.delete(g)};
+ return {key,distinctWords,filtered,count,draw,serialize,restore,size,invalidate:g=>cache.delete(g)};
 })();

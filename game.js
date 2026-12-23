@@ -126,7 +126,7 @@ function ruleLock(code){
  const reason=unavailable(code,[],[]);
  if(!reason&&['double','sleeper','shift'].includes(code)&&!selected().some(g=>{
   const pool=Deck.filtered(g,db.difficulty,db.format);
-  return pool.some(e=>e.n!==pool[0].n);
+  return pool.some(e=>Deck.distinctWords(e.word,pool[0].word));
  }))return 'Нужны два разных слова в одной выбранной категории с учётом фильтров.';
  return reason;
 }
@@ -328,7 +328,7 @@ function start(){
  }
  const source=findGroup(chosen.groupId);
  if(has('shift')){
-  const alternates=Deck.filtered(source,db.difficulty,db.format).filter(e=>e.n!==normal(chosen.word)&&!used.has(e.n));
+  const alternates=Deck.filtered(source,db.difficulty,db.format).filter(e=>Deck.distinctWords(e.word,chosen.word)&&!used.has(e.n));
   if(alternates.length){
    chosen.decoy=alternates[Math.floor(Math.random()*alternates.length)].word;
    chosen.decoyDescription=source.explain?.(chosen.decoy)||WordDescriptions.describe(chosen.decoy,source);
@@ -336,8 +336,11 @@ function start(){
  }
  if(!surprise&&!alarm&&has('sleeper')){
   const pool=Deck.filtered(source,db.difficulty,db.format);
-  chosen.decoy=SpyAlternatives.similar(chosen.word,source,pool)||chosen.decoy;
-  chosen.decoyDescription=WordDescriptions.describe(chosen.decoy,source);
+  const similar=SpyAlternatives.similar(chosen.word,source,pool);
+  if(similar&&Deck.distinctWords(similar,chosen.word)){
+   chosen.decoy=similar;
+   chosen.decoyDescription=source.explain?.(similar)||WordDescriptions.describe(similar,source);
+  }
  }
  const trueClue=db.spyLevel==='easy'?SpyClues.hint(chosen.word,source,chosen.description):'';
  let clue=trueClue,spyGroup=chosen.group;
@@ -480,7 +483,7 @@ function preferences(){
  ${button('close','Готово','primary full')}`);
 }
 function showStudio(){
- show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.2.7</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
+ show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.2.12</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
 }
 function help(){
  show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. У каждого игрока своя аватарка агента. Она не выдаёт роль. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>
