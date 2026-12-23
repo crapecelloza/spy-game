@@ -12,7 +12,7 @@ async function swTests(source, URLClass=URL){
   const cache={match:async()=>{if(mode==='match-error')throw Error('cache match');if(mode==='stalled')return new Promise(()=>{});return mode==='miss'?undefined:hit},
    addAll:async list=>requests.push(...list)};
   const caches={open:async name=>{cacheName=name;if(mode==='open-error')throw Error('cache open');if(mode==='open-stalled')return new Promise(()=>{});return cache},
-   keys:async()=>{if(cleanup==='keys-error')throw Error('cache keys');return ['shpion-previous','unrelated',cacheName]},delete:async name=>{if(cleanup==='delete-error')throw Error('cache delete');deleted.push(name)}};
+   keys:async()=>{if(cleanup==='keys-error')throw Error('cache keys');if(cleanup==='keys-stalled')return new Promise(()=>{});return ['shpion-previous','unrelated',cacheName]},delete:async name=>{if(cleanup==='delete-error')throw Error('cache delete');if(cleanup==='delete-stalled')return new Promise(()=>{});deleted.push(name)}};
   const fetch=async()=>{calls++;if(network==='offline')throw Error('offline');if(network==='slow')return new Promise(()=>{});if(network==='bad')return {ok:false};return online};
   const RequestClass=class {constructor(url,options){this.url=url.href;this.cache=options.cache}};
   new Function('self','caches','fetch','URL','Request','setTimeout','clearTimeout',source)(self,caches,fetch,URLClass,RequestClass,fn=>{timers.set(++seq,fn);return seq},id=>timers.delete(id));
@@ -110,6 +110,18 @@ async function swTests(source, URLClass=URL){
  for(const cleanup of ['keys-error','delete-error']){
   const x=setup();await x.fire('install');x.cleanup(cleanup);
   await x.fire('activate');check(x.claimed(),cleanup+' does not block activation');
+  x.network('offline');check(await x.fire('fetch',x.asset)===x.hit,cleanup+' offline assets remain available');
+  check(await x.fire('fetch',x.nav)===x.hit,cleanup+' offline navigation remains available');count++;
+ }
+ // A stalled cleanup must not prevent a freshly precached worker taking control.
+ for(const cleanup of ['keys-stalled','delete-stalled']){
+  const x=setup();await x.fire('install');x.cleanup(cleanup);
+  const pending=x.fire('activate');
+  check(x.timers.size===1,cleanup+' activation deadline');
+  for(let i=0;i<20;i++)await Promise.resolve();
+  check(!x.claimed(),cleanup+' waits briefly');
+  for(const fn of x.timers.values())fn();
+  await pending;check(x.claimed()&&!x.timers.size,cleanup+' activation completes');
   x.network('offline');check(await x.fire('fetch',x.asset)===x.hit,cleanup+' offline assets remain available');
   check(await x.fire('fetch',x.nav)===x.hit,cleanup+' offline navigation remains available');count++;
  }

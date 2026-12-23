@@ -1,4 +1,4 @@
-const CACHE='shpion-v524-cache6-github';
+const CACHE='shpion-v524-cache7-github';
 const ASSETS=[
  './index.html','./noir.webp?v=523','./poster.webp?v=523','./style.css?v=523','./round.css?v=521',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
@@ -17,10 +17,17 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  // A storage cleanup failure must not prevent the new, precached worker
  // from taking control. Old game caches can be cleaned on a later update.
- try{
-  const names=await caches.keys();
-  await Promise.allSettled(names.filter(name=>name.startsWith('shpion-')&&name!==CACHE).map(name=>caches.delete(name)));
- }catch{}
+ let timeout,expired=false;
+ const deadline=new Promise(resolve=>{timeout=setTimeout(()=>{expired=true;resolve()},3000)});
+ const cleanup=(async()=>{
+  try{
+   const names=await caches.keys();
+   // If enumeration finishes after the deadline, leave cleanup to a later worker.
+   if(expired)return;
+   await Promise.allSettled(names.filter(name=>name.startsWith('shpion-')&&name!==CACHE).map(name=>caches.delete(name)));
+  }catch{}
+ })();
+ try{await Promise.race([cleanup,deadline])}finally{clearTimeout(timeout)}
  await self.clients.claim();
 })()));
 // CacheStorage can be temporarily unavailable (e.g. storage errors on mobile).
