@@ -47,7 +47,7 @@ function icon(name,size=20){
  return '<svg class="ic ic-'+name+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
 }
 const KEY='shpion-2026-v1',built=window.BUILTIN_GROUPS,ordinary=built.filter(g=>!g.adult),newPacks=built.filter(g=>g.id.startsWith('x'));
-const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],modes:[],randomRule:false,randomPool:[],protocolLooks:false,cinemaLevel:'minimal',protocolPresets:[],spyLevel:'medium',sound:true,vibration:true,motion:true,avatars:[],theme:'violet',card:'plain',teams:[],history:[],scores:[],used:[]};
+const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],modes:[],randomRule:false,randomPool:[],protocolLooks:false,cinemaLevel:'minimal',protocolPresets:[],spyLevel:'medium',sound:true,vibration:true,motion:true,avatars:[],theme:'violet',cover:'city',card:'plain',teams:[],history:[],scores:[],used:[]};
 let db,loaded={};
 try{loaded=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{}
 db=Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,(Array.isArray(v)?Array.isArray(loaded[k]):typeof loaded[k]===typeof v)?loaded[k]:v]));
@@ -65,6 +65,7 @@ db.players=db.players.filter(p=>typeof p==='string').slice(0,30);
 db.custom=db.custom.filter(g=>g&&typeof g.id==='string'&&g.id.startsWith('c')&&typeof g.name==='string'&&Array.isArray(g.words)).map(g=>({...g,custom:true,words:g.words.filter(w=>typeof w==='string')}));
 const used=new Set(db.used.map(w=>loaded.v3?Deck.restore(w):normal(w)).filter(Boolean));
 db.v3=true;
+if(!['city','sun'].includes(db.cover))db.cover='city';
 if(!SpyCinema.allowed(loaded.cinemaLevel))db.cinemaLevel=db.protocolLooks?'cinematic':'minimal';
 loaded=null;
 let page='home',activeTab='all',query='',toastTimer,ctx,wordPage=0,editId='',warnedSave=false;
@@ -282,7 +283,7 @@ function available(){
 function home(){
  const n=available();
  return `<section class="banner">
-  <h1>Новая игра</h1>
+  <h1>Кто из вас <em>шпион?</em></h1>
   <div class="intro"><span>${icon('users',19)}3–30 игроков</span><i></i><span>${icon('phone',18)}Один телефон</span></div>
  </section>
  <div class="columns"><section class="panel players">
@@ -461,13 +462,15 @@ function applyDesign(){
  document.documentElement.dataset.motion=db.motion?'on':'off';
  document.documentElement.dataset.protocol=db.protocolLooks?'on':'off';
  document.documentElement.dataset.cinema=SpyCinema.levelFor(db);
+ document.documentElement.dataset.cover=db.cover;
  document.documentElement.dataset.card=backs[db.card]?db.card:'plain';
 }
 function designChoices(k,options){
- return '<div class="pills design-pills">'+Object.entries(options).map(([v,label])=>button('design','<i aria-hidden="true"></i>'+label,'pill',`data-key="${k}" data-val="${v}" aria-pressed="${v===db[k]}"`)).join('')+'</div>';
+ return '<div class="pills design-pills'+(k==='cover'?' menu-covers':'')+'">'+Object.entries(options).map(([v,label])=>button('design','<i aria-hidden="true"></i>'+label,'pill',`data-key="${k}" data-val="${v}" aria-pressed="${v===db[k]}"`)).join('')+'</div>';
 }
 function preferences(){
  show('Настройки приложения',`<h3>Цвет темы</h3>${designChoices('theme',themes)}<h3>Рубашка карточки</h3>${designChoices('card',backs)}
+ <h3>Обложка меню</h3>${designChoices('cover',{city:'Ночной город',sun:'Красное солнце'})}
  <h3>Уровень эффектов</h3><div class="cine-levels">${Object.entries(SpyCinema.levels).map(([v,label])=>button('cinema-level','<b>'+label+'</b><small>'+({minimal:'Простые карточки и переходы',cinematic:'Досье, расшифровка, дождь и финал',max:'Дождь, туман, VHS и расширенная анимация'})[v]+'</small>','cine-level',`data-val="${v}" aria-pressed="${v===SpyCinema.levelFor(db)}"`)).join('')}</div>
  <p class="hint">Эффекты не влияют на роли, время или правила. Звук и движение выключаются отдельно.</p>
  <div class="item"><div><b>Анимации</b><small>${window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'Движение ограничено в настройках устройства':'Переходы между экранами и раздача карточек'}</small></div>${switcher('motion',db.motion,'Анимации')}</div>
@@ -477,10 +480,10 @@ function preferences(){
  ${button('close','Готово','primary full')}`);
 }
 function showStudio(){
- show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.2.2</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
+ show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.2.3</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
 }
 function help(){
- show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. Игра сама выдаёт каждому уникальный значок. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>
+ show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. У каждого игрока своя аватарка агента. Она не выдаёт роль. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>
  <li><b>Передавайте телефон по кругу.</b> Удерживайте кнопку до открытия карточки или нажмите «Открыть без удержания», затем «Показать роль». Запомните роль и нажмите «Скрыть и передать». Мирные видят слово с пояснением. Шпион получает подсказки в зависимости от выбранного уровня. При сворачивании игры карточка закроется.</li>
  <li><b>Задавайте друг другу вопросы.</b> Кто-то отвечает слишком общо? Возможно, это шпион. Не произносите загаданное слово и не читайте определение. Шпион может сделать одну догадку до голосования.</li>
  <li><b>Голосуйте по очереди.</b> Выберите столько подозреваемых, сколько шпионов. Мирные побеждают, если выявлены все шпионы. При ничьей за решающие места пройдёт повторный тур. В классической игре при второй ничьей побеждают шпионы. Каждый победитель получает очко.</li></ol>
@@ -563,7 +566,7 @@ document.addEventListener('click',e=>{
    db.cinemaLevel=level;db.protocolLooks=level!=='minimal';applyDesign();save();preferences();break;
   }
   case 'studio':case 'studio-replay':if(db.protocolLooks)feedback('brand');showStudio();break;
-  case 'design':if(k==='theme'||k==='card'){db[k]=b.dataset.val;applyDesign();save();preferences()}break;
+  case 'design':if(k==='theme'||k==='card'||k==='cover'){db[k]=b.dataset.val;applyDesign();save();preferences()}break;
   case 'protocolLooks':case 'motion':case 'vibration':case 'sound':
    db[a]=!db[a];applyDesign();save();if(db[a])feedback('tap');preferences();break;
   case 'edit-player':{const el=$('[data-player="'+i+'"]');el.focus();el.select();break}

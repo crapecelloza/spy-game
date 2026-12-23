@@ -1,4 +1,4 @@
-/* Test the public symbols on a saved roster after updating from 5.2. */
+/* Test public agent artwork, menu cover, and saved rosters after updating. */
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=f=>fs.readFileSync(path.join(__dirname,f),'utf8');
@@ -15,8 +15,17 @@ context.window=context;
 const run=s=>vm.runInContext(s,context);
 for(const [,file] of read('index.html').matchAll(/<script defer src="([^"?]+)/g))run(read(file));
 for(const [k,v] of Object.entries(stored))assert.deepEqual(saved[k],v,k);
+assert.equal(saved.cover,'city');
+assert.equal(context.document.documentElement.dataset.cover,'city');
+run("db.cover='sun';applyDesign();save()");
+assert.equal(context.document.documentElement.dataset.cover,'sun');
+assert.equal(saved.cover,'sun');
 const symbols=Array.from({length:30},(_,i)=>context.SpyAvatars.face(i));
 assert.equal(new Set(symbols).size,30);
+// Stripping all color attributes must still leave thirty distinct designs.
+const drawings=symbols.map(svg=>svg.replace(/fill="[^"]*"/g,''));
+assert.equal(new Set(drawings).size,30);
+assert.equal(context.SpyAvatars.face(-1),symbols[0]);
 assert(symbols.every(svg=>svg.includes('<svg')&&!/<image|<img|url\(/.test(svg)));
 assert(!run('app.innerHTML.includes("pick-avatar")'));
 run('db.players=Array.from({length:30},(_,i)=>"Игрок "+(i+1));db.avatars=[0,0,null,-1,50,5];save()');

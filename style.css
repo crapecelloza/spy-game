@@ -83,8 +83,15 @@ nav{height:100%;position:absolute;left:50%;transform:translateX(-50%)}
 .tools .sym{border:1px solid var(--line);background:#ffffff07;color:#ebe8f6;width:40px;height:40px;border-radius:13px;margin-left:12px}
 .tools .ic-settings{transition:transform .42s var(--out)}
 .tools .sym:hover .ic-settings{transform:rotate(44deg)}
-.scene{display:none;pointer-events:none;position:absolute;top:0;left:0;right:0;height:340px;overflow:hidden}
-:root[data-screen=home][data-protocol=on] .scene{display:block}
+.scene{display:none;pointer-events:none;position:absolute;top:calc(var(--header) + env(safe-area-inset-top) + 1px);left:0;right:0;height:var(--hero);overflow:hidden;isolation:isolate}
+[data-screen=home] .scene{display:block}
+.skyline,.scene:after{position:absolute;top:0;bottom:0;left:0;right:0}
+.skyline{background:66% 40%/cover no-repeat url('noir.webp?v=523');filter:var(--poster)}
+[data-cover=sun] .skyline{background-image:url('poster.webp?v=523');background-position:66% 39%;filter:none}
+.scene:after{content:'';z-index:3;background:linear-gradient(0deg,var(--bg),transparent 30%),linear-gradient(90deg,#0b0a12a3,transparent 58%)}
+@media(min-width:1450px){
+ .scene{max-width:1640px;margin:auto;-webkit-mask-image:linear-gradient(90deg,transparent,#000 17%,#000 83%,transparent);mask-image:linear-gradient(90deg,transparent,#000 17%,#000 83%,transparent)}
+}
 .banner{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;height:var(--hero);isolation:isolate}
 .banner h1{font:700 clamp(46px,min(5vw,7.15vh),80px)/1.08 Oswald,Impact,sans-serif;text-transform:uppercase;letter-spacing:-.024em;transform:skewX(-7deg);margin-left:.13em;color:#fff;text-shadow:0 3px 20px #08071840}
 .banner em{font-size:1.45em;font-style:normal;display:block;color:var(--accent);letter-spacing:-.035em;line-height:1.1;margin-left:-.012em}
@@ -419,9 +426,9 @@ dialog::backdrop{background:rgba(5,4,11,.74);-webkit-backdrop-filter:blur(8px);b
  .nav-link{font-size:14px;padding:0 6px}
  .nav-link+.nav-link{margin:0}
  .nav-link .ic{width:18px;margin-right:7px}
- .scene{height:calc(var(--hero) + 99px)}
 
- .scene:after{opacity:.04}
+
+
  .banner h1{font-size:clamp(36px,6vw,48px)}
  .intro{font-size:14px;line-height:1.55;margin-top:22px}
  .intro i{margin:0 10px}.intro .ic{width:16px;margin-right:6px}
@@ -570,15 +577,19 @@ dialog::backdrop{background:rgba(5,4,11,.74);-webkit-backdrop-filter:blur(8px);b
 .protocol-preset .btns button{flex:none;white-space:nowrap;padding-inline:10px}
 
 /* Classic setup — keep the roster, settings and play button together. */
-:root{--hero:88px;--radius:18px;--width:1020px}
+:root{--radius:18px;--width:1020px}
 :root[data-theme=noir]{--accent:#ff9786;--accent-rgb:255,151,134;--ui:#ffb5a9;--accent-ink:#26100d;--hi:#ffb5a7;--low:#ff8c7c}
 .design-pills [data-val=noir]{--sample:#ff9786}
 .design-pills:first-of-type{grid-template-columns:repeat(5,minmax(0,1fr))}
 .modal-body .design-pills:first-of-type .pill{font-size:13px;padding:10px 1px}
 body{background:var(--bg)}
-.banner{flex-direction:row;align-items:center;justify-content:space-between}
-.screen-home .banner h1{font:700 clamp(24px,3vw,30px)/1.2 Manrope,Arial,sans-serif;letter-spacing:-.04em;text-shadow:none;text-transform:none;margin:0;transform:none}
-.banner .intro{margin:0;color:var(--muted);font-size:14px;font-weight:400;text-shadow:none}
+.design-pills.menu-covers{grid-template-columns:repeat(2,minmax(0,1fr))}
+.design-pills .pill[data-key=cover]{padding:5px 5px 9px;font-size:13px;text-align:center;white-space:normal}
+.design-pills [data-key=cover] i{width:100%;height:clamp(54px,15vw,80px);border-radius:8px;background:66% 38%/cover no-repeat url('noir.webp?v=523')}
+.design-pills [data-val=city] i{filter:var(--poster)}
+.design-pills [data-val=sun] i{background-image:url('poster.webp?v=523')}
+.screen-home .banner h1{font-size:clamp(43px,min(5vw,6.6vh),65px)}
+.screen-home .intro{margin-top:17px;font-size:14px}
 .columns .panel{background:var(--panel);box-shadow:none;border-color:var(--line)}
 .columns .panel:before{display:none}
 .columns .player-row{background:transparent;border:none;border-bottom:1px solid var(--line);border-radius:0;padding:0 1px}
@@ -593,10 +604,12 @@ body{background:var(--bg)}
 .launch .ic-arrow{display:none}
 footer .cine-brand .cine-monogram{display:none}
 @media(max-width:780px){
- :root{--hero:0px;--radius:16px}
- .screen-home .banner{height:16px;overflow:hidden}
- .screen-home .banner h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
- .banner .intro{display:none}
+ :root{--radius:16px;--hero:clamp(156px,min(47vw,24vh),250px)}
+ .screen-home .banner h1{font-size:clamp(26px,min(8vw,4.35vh),47px)}
+ .screen-home .intro{font-size:clamp(11px,3vw,14px);margin-top:clamp(10px,2vh,17px)}
+ .scene:after{background:linear-gradient(0deg,var(--bg),#0b0a1288 22%,transparent 49%),linear-gradient(90deg,#0b0a12c4 0%,#0b0a1238 45%,transparent 68%)}
+ .skyline{background-position:56% 41%}
+ [data-cover=sun] .skyline{background-position:66% 38%}
  .columns .panel{padding:14px 16px}
  .columns .panel-head{min-height:34px;margin-bottom:6px}
  .panel-head h2{font-size:18px}
@@ -616,4 +629,10 @@ footer .cine-brand .cine-monogram{display:none}
  .columns .panel{padding:12px}
  .columns .player-row .sym{width:36px}
  .players .roster{--row:50px}
+}
+
+@media(max-height:620px) and (max-width:780px){
+ :root{--hero:clamp(122px,22vh,144px)}
+ .screen-home .banner h1{font-size:25px}
+ .screen-home .intro{margin-top:8px}
 }
