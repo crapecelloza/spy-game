@@ -1,4 +1,4 @@
-const CACHE='shpion-v529-cache1-github';
+const CACHE='shpion-v5210-cache1-github';
 const ASSETS=[
  './index.html','./noir.webp?v=523','./poster.webp?v=523','./style.css?v=523','./round.css?v=521',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
@@ -10,8 +10,18 @@ const ASSETS=[
 ];
 const urls=new Set(ASSETS.map(src=>new URL(src,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil((async()=>{
- const cache=await caches.open(CACHE);
- await cache.addAll(ASSETS.map(src=>new Request(new URL(src,self.registration.scope),{cache:'reload'})));
+ // A stalled precache must not keep an update installing indefinitely.
+ // Only a completely precached worker may replace the active worker.
+ let timeout;
+ try{
+  await Promise.race([
+   (async()=>{
+    const cache=await caches.open(CACHE);
+    await cache.addAll(ASSETS.map(src=>new Request(new URL(src,self.registration.scope),{cache:'reload'})));
+   })(),
+   new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error('Precache timeout')),60000)})
+  ]);
+ }finally{clearTimeout(timeout)}
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

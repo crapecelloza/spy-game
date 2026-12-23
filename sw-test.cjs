@@ -5,12 +5,12 @@ async function swTests(source, URLClass=URL){
  let count=0;
  function setup(){
   const handlers={},deleted=[],requests=[],timers=new Map();
-  let seq=0,mode='hit',network='ok',cleanup='ok',calls=0,claimed=false,skipped=false,cacheName;
+  let seq=0,mode='hit',network='ok',cleanup='ok',calls=0,claimed=false,skipped=false,cacheName,releaseAdd;
   const hit={ok:true,kind:'cached'},online={ok:true,kind:'network'};
   const self={registration:{scope},addEventListener:(name,fn)=>handlers[name]=fn,
    skipWaiting:async()=>{skipped=true},clients:{claim:async()=>{claimed=true}}};
   const cache={match:async()=>{if(mode==='match-error')throw Error('cache match');if(mode==='stalled')return new Promise(()=>{});return mode==='miss'?undefined:hit},
-   addAll:async list=>requests.push(...list)};
+   addAll:async list=>{if(mode==='add-error')throw Error('cache add');if(mode==='add-stalled')await new Promise(resolve=>{releaseAdd=resolve});requests.push(...list)}};
   const caches={open:async name=>{cacheName=name;if(mode==='open-error')throw Error('cache open');if(mode==='open-stalled')return new Promise(()=>{});return cache},
    keys:async()=>{if(cleanup==='keys-error')throw Error('cache keys');if(cleanup==='keys-stalled')return new Promise(()=>{});return ['shpion-previous','unrelated',cacheName]},delete:async name=>{if(cleanup==='delete-error')throw Error('cache delete');if(cleanup==='delete-stalled')return new Promise(()=>{});deleted.push(name)}};
   const fetch=async()=>{calls++;if(network==='offline')throw Error('offline');if(network==='slow')return new Promise(()=>{});if(network==='bad')return {ok:false};return online};
@@ -19,7 +19,7 @@ async function swTests(source, URLClass=URL){
   function fire(name,req){let promise;handlers[name]({request:req,respondWith:p=>promise=p,waitUntil:p=>promise=p});return promise}
   const asset={url:scope+'game.js?v=528',method:'GET',mode:'cors'};
   const nav={url:scope,method:'GET',mode:'navigate'};
-  return {hit,online,asset,nav,fire,deleted,requests,timers,mode:v=>mode=v,network:v=>network=v,cleanup:v=>cleanup=v,calls:()=>calls,claimed:()=>claimed,skipped:()=>skipped};
+  return {hit,online,asset,nav,fire,deleted,requests,timers,mode:v=>mode=v,network:v=>network=v,cleanup:v=>cleanup=v,calls:()=>calls,claimed:()=>claimed,skipped:()=>skipped,releaseAdd:()=>releaseAdd?.()};
  }
  async function assetCase(mode,expected,networkCalls){
   const x=setup();x.mode(mode);
@@ -59,6 +59,24 @@ async function swTests(source, URLClass=URL){
   check(x.deleted.join(',')==='shpion-previous','only obsolete game cache removed');count++;
   check(x.fire('fetch',{...x.asset,method:'POST'})===undefined,'POST ignored');
   check(x.fire('fetch',{...x.asset,url:'https://other.test/game.js'})===undefined,'external URL ignored');count++;
+ }
+ // A failed or stalled install must never activate an incomplete cache.
+ for(const mode of ['open-error','add-error']){
+  const x=setup();x.mode(mode);let failed=false;
+  try{await x.fire('install')}catch{failed=true}
+  check(failed&&!x.skipped()&&!x.timers.size,mode+' install rejects and clears timer');count++;
+ }
+ for(const mode of ['open-stalled','add-stalled']){
+  const x=setup();x.mode(mode);let outcome;
+  x.fire('install').then(()=>{outcome='installed'},()=>{outcome='rejected'});
+  for(let i=0;i<20;i++)await Promise.resolve();
+  check(!x.skipped()&&x.timers.size===1,mode+' install deadline');
+  for(const fn of x.timers.values())fn();
+  for(let i=0;i<30;i++)await Promise.resolve();
+  check(outcome==='rejected'&&!x.skipped()&&!x.timers.size,mode+' timed-out install never skips waiting');
+  x.releaseAdd();
+  for(let i=0;i<20;i++)await Promise.resolve();
+  check(!x.skipped(),mode+' late completion cannot activate worker');count++;
  }
  // A stalled cache must not stop online JavaScript or stylesheet loading.
  for(const mode of ['stalled','open-stalled']){
