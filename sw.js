@@ -1,4 +1,4 @@
-const CACHE='shpion-v524-github';
+const CACHE='shpion-v524-cache2-github';
 const ASSETS=[
  './index.html','./noir.webp?v=523','./poster.webp?v=523','./style.css?v=523','./round.css?v=521',
  './Manrope_400Regular.woff','./Manrope_700Bold.woff','./Oswald_700Bold.woff',
@@ -18,9 +18,13 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
  await Promise.all((await caches.keys()).filter(name=>name.startsWith('shpion-')&&name!==CACHE).map(name=>caches.delete(name)));
  await self.clients.claim();
 })()));
+// CacheStorage can be temporarily unavailable (e.g. storage errors on mobile).
+async function cached(req){
+ try{return await (await caches.open(CACHE)).match(req)}catch{return undefined}
+}
 async function navigate(req){
  const index=new URL('./index.html',self.registration.scope).href;
- const fallback=await caches.open(CACHE).then(cache=>cache.match(index)).catch(()=>undefined);
+ const fallback=await cached(index);
  if(!fallback)return fetch(req);
  let timeout;
  try{
@@ -34,5 +38,5 @@ self.addEventListener('fetch',event=>{
  if(req.mode==='navigate'){
   event.respondWith(navigate(req));return;
  }
- if(urls.has(req.url))event.respondWith((async()=>await (await caches.open(CACHE)).match(req)||fetch(req))());
+ if(urls.has(req.url))event.respondWith((async()=>await cached(req)||fetch(req))());
 });

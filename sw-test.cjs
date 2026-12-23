@@ -1,0 +1,65 @@
+/* Service worker regression: cache read errors must not block online play. */
+async function swTests(source, URLClass=URL){
+ const check=(v,m)=>{if(!v)throw Error(m)};
+ const scope='https://example.test/spy-game/';
+ let count=0;
+ function setup(){
+  const handlers={},deleted=[],requests=[],timers=new Map();
+  let seq=0,mode='hit',network='ok',calls=0,claimed=false,skipped=false,cacheName;
+  const hit={ok:true,kind:'cached'},online={ok:true,kind:'network'};
+  const self={registration:{scope},addEventListener:(name,fn)=>handlers[name]=fn,
+   skipWaiting:async()=>{skipped=true},clients:{claim:async()=>{claimed=true}}};
+  const cache={match:async()=>{if(mode==='match-error')throw Error('cache match');return mode==='miss'?undefined:hit},
+   addAll:async list=>requests.push(...list)};
+  const caches={open:async name=>{cacheName=name;if(mode==='open-error')throw Error('cache open');return cache},
+   keys:async()=>['shpion-previous','unrelated',cacheName],delete:async name=>deleted.push(name)};
+  const fetch=async()=>{calls++;if(network==='offline')throw Error('offline');if(network==='slow')return new Promise(()=>{});if(network==='bad')return {ok:false};return online};
+  const RequestClass=class {constructor(url,options){this.url=url.href;this.cache=options.cache}};
+  new Function('self','caches','fetch','URL','Request','setTimeout','clearTimeout',source)(self,caches,fetch,URLClass,RequestClass,fn=>{timers.set(++seq,fn);return seq},id=>timers.delete(id));
+  function fire(name,req){let promise;handlers[name]({request:req,respondWith:p=>promise=p,waitUntil:p=>promise=p});return promise}
+  const asset={url:scope+'game.js?v=524',method:'GET',mode:'cors'};
+  const nav={url:scope,method:'GET',mode:'navigate'};
+  return {hit,online,asset,nav,fire,deleted,requests,timers,mode:v=>mode=v,network:v=>network=v,calls:()=>calls,claimed:()=>claimed,skipped:()=>skipped};
+ }
+ async function assetCase(mode,expected,networkCalls){
+  const x=setup();x.mode(mode);
+  check(await x.fire('fetch',x.asset)===x[expected],mode+' asset');
+  check(x.calls()===networkCalls,mode+' network calls');count++;
+ }
+ await assetCase('hit','hit',0);
+ await assetCase('miss','online',1);
+ await assetCase('open-error','online',1);
+ await assetCase('match-error','online',1);
+ for(const [mode,network,expected] of [['hit','ok','online'],['hit','offline','hit'],['hit','bad','hit'],['miss','ok','online'],['open-error','ok','online'],['match-error','ok','online']]){
+  const x=setup();x.mode(mode);x.network(network);
+  check(await x.fire('fetch',x.nav)===x[expected],mode+' '+network+' navigation');count++;
+ }
+ {
+  const x=setup();x.network('slow');const pending=x.fire('fetch',x.nav);
+  for(let i=0;i<20&&!x.timers.size;i++)await Promise.resolve();
+  check(x.timers.size===1,'navigation timeout');
+  for(const fn of x.timers.values())fn();
+  check(await pending===x.hit,'slow network fallback');check(!x.timers.size,'timeout cleared');count++;
+ }
+ {
+  const x=setup();x.network('offline');
+  check(await x.fire('fetch',x.asset)===x.hit,'offline cached asset');count++;
+  x.mode('miss');let failed=false;try{await x.fire('fetch',x.asset)}catch{failed=true}
+  check(failed,'missing offline asset reports network failure');count++;
+ }
+ {
+  const x=setup();await x.fire('install');check(x.skipped(),'install completes');
+  check(x.requests.length>0&&x.requests.every(r=>r.cache==='reload'),'precache requests: '+x.requests.length);
+  check(new Set(x.requests.map(r=>r.url)).size===x.requests.length,'unique cache assets');
+  check(x.requests.some(r=>r.url===x.asset.url),'versioned game cached');
+  await x.fire('activate');check(x.claimed(),'activate claims clients');
+  check(x.deleted.join(',')==='shpion-previous','only obsolete game cache removed');count++;
+  check(x.fire('fetch',{...x.asset,method:'POST'})===undefined,'POST ignored');
+  check(x.fire('fetch',{...x.asset,url:'https://other.test/game.js'})===undefined,'external URL ignored');count++;
+ }
+ return count+' service worker scenarios passed';
+}
+if(typeof module!=='undefined'&&module.exports){
+ const fs=require('node:fs'),path=require('node:path');
+ swTests(fs.readFileSync(path.join(__dirname,'sw.js'),'utf8')).then(console.log).catch(e=>{console.error(e);process.exitCode=1});
+}
