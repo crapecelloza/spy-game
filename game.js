@@ -47,7 +47,7 @@ function icon(name,size=20){
  return '<svg class="ic ic-'+name+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
 }
 const KEY='shpion-2026-v1',built=window.BUILTIN_GROUPS,ordinary=built.filter(g=>!g.adult),newPacks=built.filter(g=>g.id.startsWith('x'));
-const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],modes:[],randomRule:false,randomPool:[],protocolLooks:false,cinemaLevel:'minimal',protocolPresets:[],spyLevel:'medium',sound:true,vibration:true,motion:true,avatars:[],theme:'violet',card:'plain',teams:[],history:[],scores:[],used:[]};
+const defaults={players:['Игрок 1','Игрок 2','Игрок 3','Игрок 4'],groups:ordinary.map(g=>g.id),custom:[],favorites:[],spies:1,seconds:300,timerEnabled:false,difficulty:'easy',format:'all',roles:[],modes:[],randomRule:false,randomPool:[],protocolLooks:false,cinemaLevel:'minimal',protocolPresets:[],spyLevel:'medium',sound:true,vibration:true,motion:true,avatars:[],theme:'noir',card:'plain',teams:[],history:[],scores:[],used:[]};
 let db,loaded={};
 try{loaded=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{}
 db=Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,(Array.isArray(v)?Array.isArray(loaded[k]):typeof loaded[k]===typeof v)?loaded[k]:v]));
@@ -169,19 +169,18 @@ function toast(text){
   err.textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>err.remove(),3300);return;
  }
  notice.textContent=text;notice.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>notice.classList.remove('show'),3100)}
+function stopSounds(){if(ctx)SpyCinema.silence(ctx)}
 function feedback(kind){
+ if(document.hidden)return;
  if(db.vibration&&navigator.vibrate)try{navigator.vibrate(kind==='time'?[100,80,120]:(kind==='end'||kind.startsWith('win-'))?85:kind==='reveal'?18:9)}catch{}
  if(!db.sound)return;
  try{
   ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
   if(ctx.state==='suspended')ctx.resume().catch(()=>{});
-  if(db.protocolLooks){SpyCinema.sound(ctx,kind);return;}
-  const notes=({time:[740,740,740],end:[440,554,660],reveal:[330,495],tap:[510]})[kind]||[510];
-  notes.forEach((v,i)=>{const a=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime+i*.14,d=kind==='tap'?.035:.18;
-   a.type='sine';a.frequency.value=v;gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(kind==='tap'?.025:.095,t+.008);gain.gain.exponentialRampToValueAtTime(.0001,t+d);a.connect(gain);gain.connect(ctx.destination);a.start(t);a.stop(t+d+.02);
-  });
+  SpyCinema.sound(ctx,kind);
  }catch{}
 }
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSounds()});
 const button=(a,label,c='secondary',attr='')=>`<button type="button" class="${c}" data-action="${a}" ${attr}>${label}</button>`;
 const sym=(a,i,label,attr='',c='sym')=>button(a,icon(i),c,`aria-label="${safe(label)}" title="${safe(label)}" ${attr}`);
 const badge=n=>`<span class="badge">${n}</span>`;
@@ -224,33 +223,38 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])modal.addEven
 function showConfirm(title,text,a,attr='',yes='Подтвердить'){show(title,`<p>${safe(text)}</p><div class="btns">${button('close','Отмена','secondary')}${button(a,yes,'primary',attr)}</div>`)}
 const logo='<svg class="logo" width="48" height="44" viewBox="0 0 48 44" fill="currentColor" aria-hidden="true"><path d="M11 16.8 15 5a3 3 0 0 1 4-2l5 2 6-2a3 3 0 0 1 3.6 2l3.8 11.6Q24 14 11 16.8Z"/><path d="M.8 22Q23 13 47 22c1 .5 1 1.4 0 1.7L24 25 1 23.7Q-.4 23.4.8 22Z"/><path d="m8 26 13 1.1q3-1.6 6 0L40 26l-2.7 6.1Q29 36 26 29.8q-2-2-4 0Q19 36 11 32Z"/><path d="M5 30 18 37l4 5L8 38l2-2Zm38 0-5 6 2 2-14 4 4-5Z"/></svg>';
 function nav(){
- const inRound=page==='round';
+ const home=page==='home',playing=page==='round';
  document.documentElement.dataset.screen=page;
- header.innerHTML=`<div class="wrap bar">${button('home',logo+'<b>ШПИОН</b>','brand','aria-label="Шпион, на главную"')}
- ${inRound?'':`<nav>${[['home','game','Игра'],['library','grid','Категории'],['history','history','История']].map(([id,i,t])=>button(id,icon(i,19)+t,'nav-link',page===id?'aria-current="page"':'')).join('')}</nav>`}
- <div class="tools">${button('help',icon('help',21)+'<span>Правила</span>','rules-btn','aria-label="Правила"')}${sym('preferences','settings','Настройки приложения')}</div></div>`;
+ delete document.documentElement.dataset.private;
+ const brand=home?button('studio','<span class="osw-mark" aria-hidden="true"></span>OSW','studio-mark','aria-label="Заставка Obsidian Software Works"')
+  :button('home',icon('back',20)+'<b>ШПИОН</b>','brand','aria-label="Шпион, на главную"');
+ const tools=[...(!playing?[['history','history','История']]:[]),['help','book','Правила'],['preferences','settings','Настройки']];
+ header.innerHTML=`<div class="wrap bar">${brand}<div class="tools">${tools.map(([action,mark,name])=>button(action,icon(mark,20)+'<span>'+name+'</span>','head-action',`aria-label="${name}" title="${name}"`)).join('')}</div></div>`;
 }
 function navigate(id){
- closePanel();if(page==='round'&&id!=='round')window.RoundGame?.destroy();
+ window.SpyFinale?.stop();closePanel();if(page==='round'&&id!=='round')window.RoundGame?.destroy();
  if(id==='library'){query='';activeTab='all'}
  page=id;nav();render(true);window.scrollTo(0,0);
 }
 function renderRound(html){
  if(page!=='round'){page='round';nav()}
- app.setAttribute('class','wrap round-host');app.innerHTML=html;window.scrollTo(0,0);
+ app.setAttribute('class','wrap round-host');app.innerHTML=html;
+ document.documentElement.toggleAttribute('data-private',!!app.querySelector('.rg-open'));window.scrollTo(0,0);
 }
 function render(enter=false){
  app.className='wrap screen-'+page;
- if(page==='home')app.innerHTML=home();
+ if(page==='home'){
+  const opened=enter?[]:Array.from(app.querySelectorAll('details.setup[open]'),el=>el.id);
+  app.innerHTML=home();
+  for(const id of opened){const panel=document.getElementById(id);if(panel)panel.open=true}
+ }
  else if(page==='library')app.innerHTML=library();
  else if(page==='history')app.innerHTML=historyPage();
  if(enter)app.firstElementChild?.classList.add('enter');
 
 }
 const clock=s=>[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');
-function avatarArt(id){
- return `<span class="portrait" aria-hidden="true">${window.SpyAvatars?.face(id)||icon('spy',24)}</span>`;
-}
+function avatarArt(id){return SpyArt.photo(id)}
 function portrait(i){return avatarArt(db.avatars[i]??i)}
 let avatarSeat=-1;
 function chooseAvatar(i){
@@ -276,32 +280,54 @@ function spyCount(){
 const setting=(i,label,right)=>`<div class="setting"><span>${icon(i,20)}${label}</span>${right}</div>`;
 const linkSetting=(i,label,a,val)=>`<button class="setting linked" data-action="${a}"><span>${icon(i,20)}${label}</span><b>${safe(val)}${icon('next',16)}</b></button>`;
 function rulesPanel(){
- const count=selected().length,reverse=!db.randomRule&&db.modes.includes('reverse');
- return `<div class="panel-head"><h2>${icon('sliders',23)}Настройки раунда</h2></div>
- ${reverse?setting('lock','Знаток','<b>1 игрок</b>'):setting('spy','Шпионы',spyCount())}
+ const reverse=!db.randomRule&&db.modes.includes('reverse');
+ return `${reverse?setting('lock','Знаток','<b>1 игрок</b>'):setting('spy','Шпионы',spyCount())}
  ${setting('time','Таймер',`<div class="timer-tools">${button('duration',(db.timerEnabled?clock(db.seconds):'Без лимита')+icon('down',15),'duration','aria-label="Время раунда, '+(db.timerEnabled?clock(db.seconds):'без лимита')+'"')}${switcher('timer-toggle',db.timerEnabled,'Таймер')}</div>`)}
  ${linkSetting('level','Сложность слов','filters',diffLabels[db.difficulty])}
- ${linkSetting('grid','Категории','library',count+' из '+groups().length)}
- ${linkSetting('masks','Режимы и роли','roles',db.randomRule?'Случайно':totalRules()?'Включено '+totalRules():'Выкл.')}
  ${reverse?'':linkSetting('bulb','Уровень шпиона','hint',spyLevels[db.spyLevel][0])}`;
 }
+function roundSummary(){
+ return (!db.randomRule&&db.modes.includes('reverse')?'Знаток':db.spies+' '+plural(db.spies,'шпион','шпиона','шпионов'))+' · '+(db.timerEnabled?clock(db.seconds):'без таймера');
+}
+function updateSetup(){
+ $('#options').innerHTML=rulesPanel();
+ $('#round-summary').textContent=roundSummary();
+ $('#mode-summary').textContent=modeSummary();
+}
+function modeSummary(){return db.randomRule?'Случайно':totalRules()?'Включено '+totalRules():'Классика'}
 function available(){
  return Deck.count(selected(),db.difficulty,db.format);
 }
+function facesPreview(){
+ return db.players.slice(0,4).map((_,i)=>portrait(i)).join('')+(db.players.length>4?`<small>+${db.players.length-4}</small>`:'');
+}
 function home(){
- const n=available();
+ const n=available(),count=selected().length;
  return `<section class="banner">
-  <h1>Кто из вас <em>шпион?</em></h1>
-  <div class="intro"><span>${icon('users',19)}3–30 игроков</span><i></i><span>${icon('phone',18)}Один телефон</span></div>
+   <h1>ШПИОН</h1>
+   <div class="intro"><span>${icon('users',17)}3–30 игроков</span><i></i><span>${icon('phone',16)}Один телефон</span></div>
  </section>
- <div class="columns"><section class="panel players">
- <div class="panel-head"><h2>${icon('users',23)}Игроки ${badge(db.players.length)}</h2>${button('teams',icon('save',17)+'Составы','text-btn')}</div>
- <div class="roster">${playerRows()||'<p class="empty">Добавьте хотя бы трёх игроков</p>'}</div>
- <form id="add-player" class="inline"><input maxlength="30" placeholder="${db.players.length>=30?'Максимум 30 игроков':'Имя игрока'}" id="new-player" aria-label="Имя нового игрока" autocomplete="off" ${db.players.length>=30?'disabled':''}><button class="add" type="submit" ${db.players.length>=30?'disabled':''}>${icon('plus',18)} Добавить</button></form>
- </section><section id="options" class="panel options">${rulesPanel()}</section></div>
- <div class="bottom"><button class="word-stat" data-action="filters">${icon('layers',24)}<span><b>${format(n)} из ${format(db.custom.length?Deck.count(groups()):Deck.size())} вариантов</b><small>${safe(formatLabels[db.format])} · ${diffLabels[db.difficulty].toLowerCase()} сложность</small></span>${icon('next',16)}</button>
- <div class="launch-area">${button('start',icon('play',22)+'<span>Начать игру</span>'+icon('arrow',23),'primary launch')}</div></div>
- <p id="problem" role="alert"></p>`;
+ <div class="ops-menu">
+  <div class="launch-area">${button('start',icon('play',23)+'<span>Начать игру</span>'+icon('arrow',23),'primary launch')}</div>
+  <p id="problem" role="alert"></p>
+  <details class="setup" id="team-setup">
+   <summary class="menu-line">${icon('users',21)}<strong>Игроки <em>${db.players.length}</em></strong><span class="faces-preview" aria-hidden="true">${facesPreview()}</span>${icon('down',18)}</summary>
+   <section class="players">
+    <div class="panel-head"><h2>Состав</h2>${button('teams',icon('save',17)+'Сохранённые','text-btn')}</div>
+    <div class="roster">${playerRows()||'<p class="empty">Добавьте хотя бы трёх игроков</p>'}</div>
+    <form id="add-player" class="inline"><input maxlength="30" placeholder="${db.players.length>=30?'Максимум 30 игроков':'Имя игрока'}" id="new-player" aria-label="Имя нового игрока" autocomplete="off" ${db.players.length>=30?'disabled':''}><button class="add" type="submit" ${db.players.length>=30?'disabled':''}>${icon('plus',18)} Добавить</button></form>
+    ${button('fold','Готово','secondary full')}
+   </section>
+  </details>
+  ${button('library',icon('grid',21)+'<strong>Категории</strong><span>'+count+' из '+groups().length+'</span>'+icon('next',18),'menu-line')}
+  ${button('roles',icon('masks',21)+'<strong>Режимы и роли</strong><span id="mode-summary">'+modeSummary()+'</span>'+icon('next',18),'menu-line')}
+  <details class="setup" id="round-setup">
+   <summary class="menu-line">${icon('sliders',21)}<strong>Раунд</strong><span id="round-summary">${roundSummary()}</span>${icon('down',18)}</summary>
+   <section id="options" class="options">${rulesPanel()}</section>
+   ${button('fold','Готово','secondary full')}
+  </details>
+  <button class="word-stat" data-action="filters">${icon('layers',16)}<span>${format(n)} ${plural(n,'вариант','варианта','вариантов')} · ${diffLabels[db.difficulty].toLowerCase()} сложность</span>${icon('next',15)}</button>
+ </div>`;
 }
 function checkPlayers(){
  if(db.players.length<3)return 'Для старта нужны хотя бы 3 игрока.';
@@ -311,7 +337,7 @@ function checkPlayers(){
 }
 function start(){
  let reason=checkPlayers();
- if(reason){if(page!=='home')navigate('home');$('#problem').textContent=reason;toast(reason);return}
+ if(reason){if(page!=='home')navigate('home');$('#team-setup').open=true;$('#problem').textContent=reason;toast(reason);return}
  let randomId='';
  if(db.randomRule){
   const pool=possibleRules();
@@ -363,7 +389,7 @@ function start(){
  const taboo=has('taboo')&&!surprise?SpyAssociations.taboo(chosen.word,source,chosen.description):[];
  const alternateTaboo=taboo.length&&chosen.decoy?SpyAssociations.taboo(chosen.decoy,source,chosen.decoyDescription):[];
  if(surprise)Object.assign(chosen,{word:'',description:'',decoy:'',decoyDescription:''});
- closePanel();db.players=db.players.map(p=>p.trim());db.used=Array.from(used,Deck.serialize);save();
+ window.SpyFinale?.stop();closePanel();db.players=db.players.map(p=>p.trim());db.used=Array.from(used,Deck.serialize);save();
  const reverse=has('reverse'),tracked=reverse?['knower']:['spy','agent','sleeper'];
  const recent=db.history.filter(r=>!r?.surprise&&!r?.alarm&&Array.isArray(r?.players)&&Array.isArray(r.roles)&&r.roles.includes('knower')===reverse)
   .slice(0,5).map(r=>r.players.filter((_,i)=>tracked.includes(r.roles[i])));
@@ -401,7 +427,7 @@ function ruleDetails(id,control=false,open=false){
  const toggleControl=!control?'':random?switcher('random-rule',active,title):
   switcher(mode?'toggle-mode':'toggle-role',active,title,`data-${mode?'mode':'role'}="${id}" ${reason&&!active?'disabled':''}`);
  return `<section class="rule-option ${control&&active?'selected-rule':''}" data-rule="${id}">
- <div class="rule-top">${icon(mark||id,20)}<b>${title}</b>${toggleControl}</div>
+ <div class="rule-top">${window.SpyArt?.has(id)?SpyArt.tile(id):icon(mark||id,20)}<b>${title}</b>${toggleControl}</div>
  <p>${short}</p>${reason?`<small class="rule-lock">${reason}</small>`:''}
  <details ${open?'open':''}><summary>Правила и пример ${icon('down',15)}</summary>
  ${rule.split('\n').map(part=>`<p>${safe(part)}</p>`).join('')}<div class="rule-example"><b>Пример</b>${safe(example)}</div></details></section>`;
@@ -464,9 +490,9 @@ function teams(){
  <form id="save-team" class="inline"><input id="team-name" maxlength="40" placeholder="Название компании" aria-label="Название компании" required><button class="primary">Сохранить</button></form>
  ${db.teams.map((t,i)=>`<div class="item"><button class="team" data-action="use-team" data-i="${i}"><b>${safe(t.name)}</b><small>${safe(t.players.join(', '))}</small></button>${sym('remove-team','trash','Удалить состав',`data-i="${i}"`)}</div>`).join('')}`);
 }
-const themes={violet:'Ирис',lime:'Лайм',blue:'Лёд',orange:'Янтарь'},backs={plain:'Классика',grid:'Сетка',lines:'Полосы'};
+const themes={noir:'Нуар',violet:'Ирис',lime:'Лайм',blue:'Лёд',orange:'Янтарь'},backs={plain:'Классика',grid:'Сетка',lines:'Полосы'};
 function applyDesign(){
- document.documentElement.dataset.theme=Object.prototype.hasOwnProperty.call(themes,db.theme)?db.theme:'violet';
+ document.documentElement.dataset.theme=Object.prototype.hasOwnProperty.call(themes,db.theme)?db.theme:'noir';
  document.documentElement.dataset.motion=db.motion?'on':'off';
  document.documentElement.dataset.protocol=db.protocolLooks?'on':'off';
  document.documentElement.dataset.cinema=SpyCinema.levelFor(db);
@@ -477,19 +503,16 @@ function designChoices(k,options){
 }
 function preferences(){
  show('Настройки приложения',`<h3>Цвет темы</h3>${designChoices('theme',themes)}<h3>Рубашка карточки</h3>${designChoices('card',backs)}
- <h3>Уровень эффектов</h3><div class="cine-levels">${Object.entries(SpyCinema.levels).map(([v,label])=>button('cinema-level','<b>'+label+'</b><small>'+({minimal:'Базовые переходы, привычный вид',cinematic:'Досье, расшифровка, дождь и финал',max:'Дождь, туман, VHS и расширенная анимация'})[v]+'</small>','cine-level',`data-val="${v}" aria-pressed="${v===SpyCinema.levelFor(db)}"`)).join('')}</div>
+ <h3>Уровень эффектов</h3><div class="cine-levels">${Object.entries(SpyCinema.levels).map(([v,label])=>button('cinema-level','<b>'+label+'</b><small>'+({minimal:'Портреты ролей и короткий финал',cinematic:'Расшифровка, дождь и длинный финал',max:'Дождь, туман, VHS и расширенная анимация'})[v]+'</small>','cine-level',`data-val="${v}" aria-pressed="${v===SpyCinema.levelFor(db)}"`)).join('')}</div>
  <p class="hint">Эффекты не влияют на роли, время или правила. Звук и движение выключаются отдельно.</p>
- <div class="item"><div><b>Анимации</b><small>${window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'Движение ограничено в настройках устройства':'Панорама города, переходы и карточки'}</small></div>${switcher('motion',db.motion,'Анимации')}</div>
+ <div class="item"><div><b>Анимации</b><small>${window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'Движение ограничено в настройках устройства':'Заставка студии, карточки и финальная сцена'}</small></div>${switcher('motion',db.motion,'Анимации')}</div>
  <div class="item"><div><b>Звуки</b><small>Нажатия, раздача, таймер и итог</small></div>${switcher('sound',db.sound,'Звуки')}</div>
  <div class="item"><div><b>Вибрация</b><small>${typeof navigator.vibrate==='function'?'Короткий отклик во время игры':'Недоступна в этом браузере'}</small></div>${switcher('vibration',db.vibration&&!!navigator.vibrate,'Вибрация',navigator.vibrate?'':'disabled')}</div>
  <p class="spaced">Слова из выбранных категорий повторяются только после исчерпания доступного набора.</p>
  ${button('close','Готово','primary full')}`);
 }
-function showStudio(){
- show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.1 · Кинематографический протокол</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
-}
 function help(){
- show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. Чтобы сменить портрет, нажмите на него. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>
+ show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Откройте «Игроки» и впишите имена 3–30 участников. Чтобы сменить портрет, нажмите на него. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>
  <li><b>Передавайте телефон по кругу.</b> Удерживайте кнопку до открытия карточки, запомните роль и нажмите «Скрыть и передать». Мирные видят слово с пояснением. Шпион получает подсказки в зависимости от выбранного уровня. При сворачивании игры карточка закроется.</li>
  <li><b>Задавайте друг другу вопросы.</b> Кто-то отвечает слишком общо? Возможно, это шпион. Не произносите загаданное слово и не читайте определение. Шпион может сделать одну догадку до голосования.</li>
  <li><b>Голосуйте по очереди.</b> Выберите столько подозреваемых, сколько шпионов. Мирные побеждают, если выявлены все шпионы. При ничьей за решающие места пройдёт повторный тур. В классической игре при второй ничьей побеждают шпионы. Каждый победитель получает очко.</li></ol>
@@ -556,7 +579,7 @@ function toggle(list,key){return list.includes(key)?list.filter(x=>x!==key):[...
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;
  const {action:a,id,key:k,role:r}=b.dataset,i=Number(b.dataset.i),g=findGroup(id||editId),attr=`data-id="${safe(id)}"`;
- if(a!=='sound')feedback('tap');
+ if(!['sound','studio','studio-replay'].includes(a))feedback('tap');
  if(page==='round'&&['home','preferences','help','studio'].includes(a))RoundGame.conceal();
  switch(a){
   case 'home':
@@ -571,10 +594,10 @@ document.addEventListener('click',e=>{
    const level=b.dataset.val;if(!SpyCinema.allowed(level))break;
    db.cinemaLevel=level;db.protocolLooks=level!=='minimal';applyDesign();save();preferences();break;
   }
-  case 'studio':case 'studio-replay':if(db.protocolLooks)feedback('brand');showStudio();break;
+  case 'studio':case 'studio-replay':closePanel();SpyStudio.play({manual:true});break;
   case 'design':if(k==='theme'||k==='card'){db[k]=b.dataset.val;applyDesign();save();preferences()}break;
-  case 'protocolLooks':case 'motion':case 'vibration':case 'sound':
-   db[a]=!db[a];applyDesign();save();if(db[a])feedback('tap');preferences();break;
+  case 'motion':case 'vibration':case 'sound':
+   db[a]=!db[a];if(a==='sound'&&!db.sound&&ctx)SpyCinema.silence(ctx);applyDesign();save();if(db[a])feedback('tap');preferences();break;
   case 'avatar':chooseAvatar(i);break;
   case 'pick-avatar':{
    if(avatarSeat<0||avatarSeat>=db.players.length||!allFaces.includes(i))break;
@@ -582,6 +605,7 @@ document.addEventListener('click',e=>{
    if(prev>=0)db.avatars[prev]=db.avatars[avatarSeat];
    db.avatars[avatarSeat]=i;save();closePanel();
    document.querySelectorAll('.change-avatar').forEach((el,seat)=>{el.innerHTML=portrait(seat)});
+   if($('.faces-preview'))$('.faces-preview').innerHTML=facesPreview();
    const changed=$('.change-avatar[data-i="'+avatarSeat+'"]');
    changed?.focus({preventScroll:true});changed?.firstElementChild?.classList.add('chosen');avatarSeat=-1;
    break;
@@ -591,16 +615,19 @@ document.addEventListener('click',e=>{
    const top=$('.roster').scrollTop;
    db.players.splice(i,1);db.avatars.splice(i,1);save();render();$('.roster').scrollTop=top;break;
   }
+  case 'fold':{
+   const panel=b.closest('details');panel.open=false;panel.querySelector('summary').focus({preventScroll:true});window.scrollTo(0,0);break;
+  }
   case 'teams':teams();break;
   case 'remove-team':showConfirm('Удалить состав?',db.teams[i].name,'confirm-team',`data-i="${i}"`,'Удалить');break;
   case 'confirm-team':db.teams.splice(i,1);save();teams();break;
   case 'use-team':db.players=[...db.teams[i].players];db.avatars=[...(db.teams[i].avatars||[])];save();closePanel();render();break;
   case 'step':{
     db.spies+=Number(b.dataset.dir);
-    save();$('#options').innerHTML=rulesPanel();$('.stepper b')?.classList.add('bump');break;
+    save();updateSetup();$('.stepper b')?.classList.add('bump');break;
   }
   case 'duration':duration();break;
-  case 'timer-toggle':db.timerEnabled=!db.timerEnabled;save();$('#options').innerHTML=rulesPanel();break;
+  case 'timer-toggle':db.timerEnabled=!db.timerEnabled;save();updateSetup();break;
   case 'preset':db.timerEnabled=i>0;if(i>0)db.seconds=i;save();closePanel();render();break;
   case 'hint':chooseSpyLevel();break;
   case 'spy-level':db.spyLevel=b.dataset.val;closePanel();save();render();break;
@@ -712,5 +739,12 @@ document.addEventListener('submit',e=>{
 });
 modal.addEventListener('click',e=>{if(e.target===modal)closePanel()});
 modal.addEventListener('cancel',e=>{e.preventDefault();closePanel()});
+document.addEventListener('toggle',event=>{
+ const d=event.target;
+ if(!d.open||!d.classList?.contains('setup')||!d.isConnected)return;
+ const other=d.id==='team-setup'?$('#round-setup'):$('#team-setup');
+ if(other)other.open=false;
+ if(d.getBoundingClientRect().bottom>window.innerHeight-16)d.scrollIntoView({block:'nearest'});
+},true);
 applyDesign();save();nav();render(true);
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});

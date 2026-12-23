@@ -87,7 +87,7 @@ nav{height:100%;position:absolute;left:50%;transform:translateX(-50%)}
 .scene{position:absolute;isolation:isolate;z-index:0;top:calc(var(--header) + env(safe-area-inset-top) + 1px);left:0;right:0;height:calc(var(--hero) + 152px);overflow:hidden;pointer-events:none;display:none;-webkit-mask-image:linear-gradient(to bottom,#000 79%,transparent);mask-image:linear-gradient(to bottom,#000 79%,transparent)}
 [data-screen=home] .scene{display:block}
 .skyline{position:absolute;width:max(clamp(1050px,100%,1840px),calc(var(--hero) * 3.8));left:50%;top:calc(var(--hero) * .5);transform:translate(-50%,-40%);overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,#000 73%,transparent 99.8%);mask-image:linear-gradient(to bottom,#000 73%,transparent 99.8%)}
-.skyline:before{content:"";display:block;padding-top:33.33333%;background:url('noir.webp?v=40') center/100% 100% no-repeat;filter:var(--poster)}
+.skyline:before{content:"";display:block;padding-top:33.33333%;background:url('poster.webp?v=52') center/100% 100% no-repeat;filter:var(--poster)}
 .scene:before,.scene:after{content:"";inset:0;position:absolute;z-index:1}
 .scene:before{background:linear-gradient(90deg,rgba(11,10,18,.45),rgba(11,10,18,.23) 26%,transparent 54%),linear-gradient(180deg,transparent 0%,transparent calc(var(--hero) * .61),rgba(11,10,18,.5) var(--hero),var(--bg) calc(var(--hero) + 118px))}
 .scene:after{background:linear-gradient(90deg,var(--bg) 0%,transparent 11%,transparent 91%,var(--bg) 100%);opacity:.28}
@@ -175,7 +175,7 @@ nav{height:100%;position:absolute;left:50%;transform:translateX(-50%)}
 .primary.launch{background:linear-gradient(110deg,var(--hi),var(--accent) 54%,var(--low));box-shadow:0 7px 34px rgba(var(--accent-rgb),.16),inset 0 1px #ffffff65,inset 0 -2px #1a0d301a;color:var(--accent-ink)}
 .launch .ic-play{fill:currentColor;stroke-width:2.4;margin-right:12px}
 .launch .ic-arrow{transition:transform .22s var(--out);position:absolute;right:25px}
-.launch:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 25%,#fff5 50%,transparent 75%);transform:translateX(-110%);animation:polish 8s ease-in-out 2s infinite;z-index:-1}
+.launch:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 38%,#fff4 50%,transparent 62%);background-size:300% 100%;background-position:100% 0;animation:polish 8s ease-in-out 2s infinite;z-index:-1}
 @media(hover:hover){.launch:hover .ic-arrow{transform:translateX(5px)}.primary.launch:hover{box-shadow:0 6px 35px rgba(var(--accent-rgb),.31),inset 0 1px #ffffff7d;transform:translateY(-2px)}}
 footer.wrap{padding:20px 0 calc(24px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:14px;margin-top:24px;border-top:1px solid var(--line);color:#9089a4;font-size:13px}
 
@@ -382,7 +382,7 @@ dialog::backdrop{background:rgba(5,4,11,.74);-webkit-backdrop-filter:blur(8px);b
 @keyframes sweep{0%,100%{transform:translateX(-50%) rotate(-24deg)}48%{transform:translateX(-50%) rotate(16deg)}}
 @keyframes blink{0%,24%,37%,100%{opacity:.1}29%{opacity:1}}
 @keyframes glint{0%,24%,37%,100%{transform:translate(-50%,-50%) scale(.12);opacity:0}29%{opacity:.97;transform:translate(-50%,-50%) scale(1)}}
-@keyframes polish{0%{transform:translateX(-110%)}18%,100%{transform:translateX(110%)}}
+@keyframes polish{0%{background-position:100% 0}18%,100%{background-position:0 0}}
 :root[data-motion=off] *,:root[data-motion=off] *:before,:root[data-motion=off] *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 :root[data-motion=off] .skyline i,:root[data-motion=off] .rg-art:after{display:none}
 :root[data-motion=off] dialog::backdrop{animation:none}

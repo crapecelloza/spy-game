@@ -171,10 +171,12 @@ window.RoundGame = (() => {
     const category=hasCategory&&s.word&&categoryKey(categoryName).includes(categoryKey(s.word))?'Категория скрыта, чтобы не выдать слово':categoryName;
     const label=s.second?'Повторная раздача':'Раздача ролей';
     return `${header(label)}${recipient()}
-      ${s.opened ? `<section class="secret-card rg-card rg-open ${dangerTeam(role)?'rg-enemy':''}">
-        <div class="rg-role-icon" aria-hidden="true">${db.protocolLooks?SpyProtocol.art(role):glyph(SpyRules.info[role]?.[4]||role,30)}</div>
-        ${db.protocolLooks?'<div class="cine-file-tab" aria-hidden="true">СЕКРЕТНОЕ ДОСЬЕ</div>':''}
-        <div class="rg-overline">${knows ? titles[role]+' · '+(link?'ваша ассоциация':role==='double'?'ваше слово':'секретное слово'):'Ваша роль'}</div>
+      ${s.opened ? `<section class="secret-card rg-card rg-open ${dangerTeam(role)?'rg-enemy':''} ${knows?'has-word':'no-word'}">
+        <div class="identity-art" aria-hidden="true">
+          ${window.SpyArt?.tile(role)||''}
+          ${knows?`<div class="identity-card"><span class="cine-file-tab">Ваша роль</span><strong>${safe(titles[role])}</strong></div>`:''}
+        </div>
+        <div class="rg-overline">${knows ? '<span class="screen-reader">'+titles[role]+' · </span>'+(link?'ваша ассоциация':role==='double'?'ваше слово':'секретное слово'):'Ваша роль'}</div>
         <h2 class="rg-word">${knows?safe(link||word):titles[role]}</h2>
         ${(knows&&!link)||hasCategory?`<div class="rg-category">${safe(category)}</div>`:''}
         ${knows&&!link?explanation(desc):role==='spy'&&s.spyLevel==='easy'&&s.clue?`<div class="rg-definition rg-clue"><small>${glyph('bulb',16)} Косвенная подсказка</small>${safe(s.clue)}</div>`:''}
@@ -239,7 +241,7 @@ window.RoundGame = (() => {
   }
   function protocolChoice(){
     const market=s.page==='market';
-    return `<section class="rg-card">${db.protocolLooks&&!market?'<div class="cine-interrogation" aria-hidden="true"><span><i></i> REC</span><strong>ДОПРОС</strong><span>● ● ●</span></div>':''}<h2>${market?'Использовать приём?':'Выберите подозреваемого'}</h2><p>${market?'Отметка доступна один раз за раунд. Приём будет виден всем.':'Компания задаёт выбранному игроку три вопроса подряд. Допрос не раскрывает роль.'}</p>
+    return `<section class="rg-card">${!market?`<div class="cine-interrogation" aria-hidden="true">${window.SpyArt?.tile('investigation')||''}<span><i></i> REC</span><strong>ДОПРОС</strong></div>`:''}<h2>${market?'Использовать приём?':'Выберите подозреваемого'}</h2><p>${market?'Отметка доступна один раз за раунд. Приём будет виден всем.':'Компания задаёт выбранному игроку три вопроса подряд. Допрос не раскрывает роль.'}</p>
       ${market?`<p><b>${safe(s.players[s.pendingMarket])}</b></p>`:`<label for="rg-interrogate">Игрок</label><select id="rg-interrogate">${s.players.map((name,i)=>`<option value="${i}">${safe(name)}</option>`).join('')}</select>`}
       <div class="rg-actions">${btn(market?'Подтвердить':'Начать допрос',market?'market-confirm':'interrogate-confirm')}${btn('Отмена','back','secondary')}</div></section>`;
   }
@@ -295,14 +297,39 @@ window.RoundGame = (() => {
       <p>Если угадаете, Свидетель не получит очко. Ниже проголосуйте как обычно.</p></div>`;
   }
   function ballot() {
+    // All placement is public, based only on the visible seating order. Strings
+    // use percentages of a row's actual height, so wrapped names stay connected.
+    const options=s.candidates.filter(i=>i!==s.index);
+    const cols=options.length<=4?2:3;
+    const tilt=(i,slot)=>s.players[i].length>14?0:[-3,2,1.5,-1.5,2.5,-2.5][slot%6];
+    const rows=[];
+    for(let i=0;i<options.length;i+=cols)rows.push(options.slice(i,i+cols));
+    const x=(size,j)=>50+((j+.5)-size/2)*100/cols;
+    const thread=(a,b,h)=>`<path d="M${a} 0 Q${(a+b)/2} ${h?58:9} ${b} ${h}"/>`;
+    const wire=(row,k)=>{
+      const next=rows[k+1];
+      let across='',behind='';
+      row.forEach((_,j)=>{
+        const start=x(row.length,j);
+        if(j)across+=thread(x(row.length,j-1),start,0);
+        if(next)behind+=thread(start,x(next.length,next.length-1-(j%next.length)),100);
+      });
+      const lines=(layer,paths)=>paths?`<svg class="case-string ${layer}" aria-hidden="true" focusable="false" viewBox="0 0 100 100" preserveAspectRatio="none">${paths}</svg>`:'';
+      return lines('across',across)+lines('behind',behind);
+    };
     return `${header(s.runoff?'Повторное голосование':'Тайное голосование')}
       <div class="rg-title"><h1>${s.reverse?'Кто Знаток?':s.needed===1?'Кто шпион?':'Кто шпионы?'}</h1>
         <p><b>${safe(s.players[s.index])}</b>, выберите ${personLabel(s.needed)}${s.runoff?' из списка с равным числом голосов':''}.</p></div>
-      ${witnessPick()}<div class="rg-options">${s.candidates.filter(i=>i!==s.index).map(i=>`
-        <button type="button" class="rg-option" data-round="pick" data-i="${i}" aria-pressed="${s.ballot.includes(i)}">
-          <span class="rg-avatar" aria-hidden="true">${portrait(i)}</span>
-          <span>${safe(s.players[i])}</span><i aria-hidden="true">${glyph('check',15)}</i>
-        </button>`).join('')}</div>
+      ${witnessPick()}<div class="rg-options case-board" data-cols="${cols}">
+        ${rows.map((row,k)=>`<div class="case-row">${wire(row,k)}${row.map((i,j)=>`
+          <div class="case-photo" style="--tilt:${tilt(i,k*cols+j)}deg">
+            <button type="button" class="rg-option" data-round="pick" data-i="${i}" aria-pressed="${s.ballot.includes(i)}">
+              <span class="rg-avatar" aria-hidden="true">${portrait(i)}</span>
+              <span class="case-caption">${safe(s.players[i])}</span><i aria-hidden="true">${glyph('check',15)}</i>
+            </button>
+            <span class="case-pin" aria-hidden="true"></span>
+          </div>`).join('')}</div>`).join('')}
+      </div>
       <div class="rg-actions rg-submit"><div id="rg-count" class="rg-count" role="status">Выбрано ${s.ballot.length} из ${s.needed}</div>${btn('Подтвердить голос','submit','primary',s.ballot.length===s.needed?'':'disabled')}</div>`;
   }
   function selectCandidate(i) {
@@ -312,7 +339,6 @@ window.RoundGame = (() => {
     else if(s.ballot.length<s.needed)s.ballot.push(i);
     else {document.querySelector('#rg-count').textContent='Снимите отметку, чтобы изменить выбор';return;}
     document.querySelectorAll('.rg-option').forEach(b=>b.setAttribute('aria-pressed',String(s.ballot.includes(Number(b.dataset.i)))));
-    document.querySelector('.rg-options')?.classList.toggle('cine-has-selection',s.ballot.length>0);
     document.querySelector('[data-round="submit"]').disabled=s.ballot.length!==s.needed;
     document.querySelector('#rg-count').textContent='Выбрано '+s.ballot.length+' из '+s.needed;
   }
@@ -390,6 +416,7 @@ window.RoundGame = (() => {
       team='none';reason='Сработала «Ложная тревога». У каждого было одно и то же слово. Шпионов не было, очки не начисляются.';
     }
     s.reason=reason;s.outcome=team;
+    s.caught=s.target<0&&(s.lastGuess||(team==='civil'&&!!s.tallies));
     const notes=[];
     if(s.randomId)notes.push('Выпало правило «'+titles[s.randomId]+'».');
     if(!s.surprise&&!s.alarm){
@@ -421,7 +448,9 @@ window.RoundGame = (() => {
     });
     const {players,roles,winners,title,word,group}=s;
     recordRound({players:[...players],roles:[...roles],winners:[...winners],title,reason,word,group:s.surprise?'Никому не верь':group,surprise:!!s.surprise,alarm:!!s.alarm,notes});
-    feedback(db.protocolLooks?(team==='civil'?'win-civil':team==='spy'?'win-spy':'end'):'end');paint();
+    paint();
+    if(window.SpyFinale)SpyFinale.show({team,roles,players,spies:s.spies,reverse:s.reverse,caught:s.caught,guessed:s.guess!==null});
+    else feedback('end');
   }
   function result() {
     return `<div class="rg-title cine-outcome" data-outcome="${s.outcome}">${s.winners.length?medal('trophy'):''}
@@ -439,9 +468,9 @@ window.RoundGame = (() => {
           ${s.missions.map((task,i)=>`<p><b>${safe(s.players[i])}</b><br>${safe(task)}</p>`).join('')}</details>`:''}
         <div class="rg-scoreboard">${s.ids.map(i=>`
           <div class="rg-score" style="--row:${Math.min(i,7)}">
-            <span class="rg-avatar" aria-hidden="true">${db.protocolLooks?SpyProtocol.art(s.roles[i]):portrait(i)}</span>
+            <span class="rg-avatar" aria-hidden="true">${window.SpyArt?.tile(s.roles[i])||portrait(i)}</span>
             <div class="rg-name"><b>${safe(s.players[i])}</b>
-              <small class="${dangerTeam(s.roles[i])?'rg-mark':''}">${titles[s.roles[i]]}</small>${db.protocolLooks&&undercover(s.roles[i])?'<span class="cine-exposed" aria-hidden="true">РАСКРЫТ</span>':''}</div>
+              <small class="${dangerTeam(s.roles[i])?'rg-mark':''}">${titles[s.roles[i]]}</small>${db.protocolLooks&&s.caught&&undercover(s.roles[i])?'<span class="cine-exposed" aria-hidden="true">РАСКРЫТ</span>':''}</div>
             ${s.tallies?`<div class="rg-score-votes">${votesLabel(s.tallies[i])}${s.runoff&&s.candidates.includes(i)?`<small>Повтор · ${s.counts[i]}</small>`:''}</div>`:''}
             <span class="rg-point">${s.winners.includes(i)?'+1':''}</span>
           </div>`).join('')}</div></section>

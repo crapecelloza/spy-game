@@ -1,0 +1,173 @@
+/* Private investigation board. No overlay survives a hand-off or comes from a player's role. */
+.rg[data-phase=ballot] {
+  margin-top:clamp(14px,3vh,30px);
+  width:min(100%,560px);
+}
+.rg[data-phase=ballot] .rg-title {margin:clamp(12px,2.4vh,24px) auto;gap:6px}
+.rg .rg-options.case-board {
+  --pin-y:7px;
+  --gutter:clamp(10px,3vw,16px);
+  --frame:clamp(5px,1.35vw,8px);
+  --card-width:50%;
+  --gap:clamp(21px,4.2vh,34px);
+  --twine:#df473f;
+  display:block;
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  padding:clamp(22px,3.8vh,34px) 3.8% 0;
+  background:
+    radial-gradient(ellipse at 42% 0%,#987e5d38,transparent 58%),
+    radial-gradient(circle,#fff6db22 .75px,transparent 1px) 0 0/14px 14px,
+    repeating-linear-gradient(45deg,#beb9a208 0 1px,transparent 1px 3px),
+    #17181b;
+  border:1px solid #ffffff20;
+  border-radius:14px;
+  box-shadow:inset 0 0 28px #0505068c,inset 0 1px 0 #ffffff17;
+}
+.rg .case-board[data-cols="3"] {--card-width:33.333333%;--gutter:clamp(6px,1.9vw,11px);--frame:clamp(4px,1.2vw,6px)}
+.case-board::after {
+  content:"";
+  position:absolute;
+  inset:8px;
+  --x:linear-gradient(#fff4d860,#fff4d860) no-repeat;
+  background:
+    var(--x) top left/13px 1px,var(--x) top left/1px 13px,
+    var(--x) top right/13px 1px,var(--x) top right/1px 13px,
+    var(--x) bottom left/13px 1px,var(--x) bottom left/1px 13px,
+    var(--x) bottom right/13px 1px,var(--x) bottom right/1px 13px;
+  pointer-events:none;
+}
+.case-row {display:flex;position:relative;justify-content:center;padding-bottom:var(--gap)}
+.case-photo {position:relative;flex:0 0 var(--card-width);min-width:0;padding:0 var(--gutter)}
+.case-string {
+  position:absolute;
+  top:var(--pin-y);
+  left:0;
+  height:100%;
+  width:100%;
+  overflow:visible;
+  pointer-events:none;
+  fill:none;
+  stroke:var(--twine);
+  stroke-width:1.55px;
+  stroke-linecap:round;
+}
+.case-string path {vector-effect:non-scaling-stroke}
+.case-string.behind {z-index:-1}
+.case-string.across {z-index:2;height:75px}
+.case-pin {
+  position:absolute;
+  top:var(--pin-y);
+  left:50%;
+  width:12px;
+  height:12px;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 22%,#ffb19b 0%,#f44331 24%,#b51c19 65%,#691712 72%,#ee4732 90%);
+  box-shadow:0 1px 0 #320e0d,1px 3px 4px #0f05068c;
+  z-index:3;
+  pointer-events:none;
+}
+#app .case-board .rg-option {
+  position:relative;
+  display:block;
+  min-height:0;
+  top:0;
+  padding:calc(var(--pin-y) + 10px) var(--frame) 0;
+  border:none;
+  border-radius:2px;
+  color:#242229;
+  background:
+    repeating-linear-gradient(34deg,#54483406 0 1px,transparent 1px 4px),
+    linear-gradient(160deg,#fcf8ed,#e1dccd);
+  box-shadow:0 2px 0 #9c978d,0 6px 11px #03030685;
+  text-align:center;
+  transform-origin:50% var(--pin-y);
+  transform:rotate(var(--tilt));
+  transition:transform .19s var(--rg-curve),box-shadow .19s;
+  scroll-margin-block:28px 125px;
+}
+#app .case-board .rg-option::before {content:none}
+#app .case-board .rg-option[aria-pressed=true] {
+  transform:none;
+  color:#221d24;
+  background:#fff8e9;
+  box-shadow:0 0 0 3px var(--accent),0 0 20px #0006,0 6px 12px #07060891;
+}
+#app .case-board .rg-option:focus-visible {outline:2px solid #fffcf2;outline-offset:5px}
+#app .case-board .rg-option:active {transform:scale(.97)}
+.case-board .rg-option .rg-avatar {
+  position:relative;
+  display:block;
+  width:100%;
+  overflow:hidden;
+  padding-top:84%;
+  background:#232025;
+}
+.case-board .rg-option .portrait {
+  position:absolute;
+  left:-10%;
+  top:50%;
+  width:120%;
+  height:auto;
+  border-radius:0;
+  transform:translateY(-45%);
+  filter:saturate(.64) sepia(.17) contrast(1.05);
+}
+.case-board .rg-option .portrait svg {display:block;width:100%;height:auto}
+.case-board .rg-option .rg-avatar::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:repeating-linear-gradient(0deg,#1b14111a 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 44%,#150e1059);
+  box-shadow:inset 0 0 0 1px #0002;
+}
+.case-board .rg-option[aria-pressed=true] .portrait {filter:none}
+.case-caption {
+  display:block;
+  padding:8px 0 9px;
+  font:700 clamp(13px,3.8vw,16px)/1.2 Manrope,sans-serif;
+  letter-spacing:-.02em;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.case-board[data-cols="3"] .case-caption {font-size:clamp(12px,3.3vw,15px)}
+#app .case-board .rg-option i {
+  position:absolute;
+  top:calc(var(--pin-y) + 15px);
+  right:calc(var(--frame) + 5px);
+  height:22px;
+  width:22px;
+  border-radius:50%;
+  border:1.5px solid #fdfcf4a3;
+  background:#12131c54;
+  box-shadow:0 1px 3px #0004;
+}
+#app .case-board .rg-option[aria-pressed=true] i {background:var(--accent);border-color:#100f18;color:var(--accent-ink)}
+#app .case-board .rg-option i svg {stroke-width:3}
+#app .case-board[data-cols="3"] .rg-option i {width:17px;height:17px;top:calc(var(--pin-y) + 12px);right:calc(var(--frame) + 2px)}
+#app .case-board[data-cols="3"] .rg-option i svg {width:11px;height:11px}
+.rg[data-phase=ballot] .rg-submit {z-index:4;margin-top:8px}
+@media(min-width:570px){
+  .rg .case-board[data-cols="2"]{padding-inline:9%}
+}
+@media(max-height:700px){
+  .rg .case-board[data-cols="2"]{padding-inline:6%}
+  .rg .case-board {--gap:21px}
+  .case-board .rg-option .rg-avatar{padding-top:70%}
+  .rg[data-phase=ballot] .rg-count{font-size:13px}
+}
+@media(max-height:450px) and (orientation:landscape){
+  .rg[data-phase=ballot] .rg-submit{position:static}
+}
+@media(hover:hover){
+  #app .case-board .rg-option:not([aria-pressed=true]):hover {transform:rotate(0);box-shadow:0 0 0 2px #fffceb90,0 6px 12px #07060891}
+}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion=off])[data-protocol=on] .case-string path {animation:board-thread .45s ease-out backwards}
+  :root:not([data-motion=off])[data-protocol=on] .case-board .case-photo {animation:board-place .26s ease-out backwards}
+  :root:not([data-motion=off])[data-protocol=on] .case-board .case-photo:nth-of-type(even) {animation-delay:.045s}
+}
+@keyframes board-thread{from{stroke-dasharray:0 500;opacity:0}to{stroke-dasharray:500 500;opacity:1}}
+@keyframes board-place{from{opacity:0;transform:translateY(-4px)}}

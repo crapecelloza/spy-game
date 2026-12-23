@@ -22,41 +22,133 @@ window.SpyCinema=(()=>{
   }
   if(phase==='deal'&&shifted&&!opened)root.classList.add('cine-rekey');
  }
- function tone(ctx,freq,end,at,duration,volume,type='sine'){
-  const osc=ctx.createOscillator(),gain=ctx.createGain();
-  osc.type=type;osc.frequency.setValueAtTime(freq,at);osc.frequency.exponentialRampToValueAtTime(end,at+duration);
-  gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(volume,at+.008);
-  gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
-  osc.connect(gain);gain.connect(ctx.destination);
-  osc.onended=()=>{osc.disconnect();gain.disconnect()};osc.start(at);osc.stop(at+duration+.01);
- }
- let noise=null,noiseContext=null,lastTap=-Infinity;
- function rustle(ctx,at,seconds,volume,frequency){
-  if(noiseContext!==ctx){noiseContext=ctx;noise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.45),ctx.sampleRate);
-   const data=noise.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
-  }
-  const src=ctx.createBufferSource(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();src.buffer=noise;
-  filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=.85;
-  gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(volume,at+.01);gain.gain.exponentialRampToValueAtTime(.0001,at+seconds);
-  src.connect(filter);filter.connect(gain);gain.connect(ctx.destination);src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect()};
-  src.start(at,0,seconds);
+ // Finite one-shot cues, synthesized directly on the native audio thread.
+ // Only the shared mono noise buffer needs PCM generation in JavaScript.
+ const banks=new WeakMap();
+ function silence(ctx){
+  const bank=banks.get(ctx);
+  if(!bank)return;
+  for(const src of bank.active){try{src.stop()}catch{}src.disconnect()}
+  bank.active.clear();bank.recent.clear();
  }
  function sound(ctx,kind){
-  const t=ctx.currentTime;
-  const note=(f,e,delay,d,v,type)=>tone(ctx,f,e,t+delay,d,v,type);
-  const hiss=(delay,d,v,f)=>rustle(ctx,t+delay,d,v,f);
+  if(ctx.state==='closed')return;
+  let bank=banks.get(ctx);
+  if(!bank){
+   // A local, deterministic source keeps reveal sounds identical and does
+   // not advance the game's random generator.
+   const rate=Math.min(16000,ctx.sampleRate);
+   const noise=ctx.createBuffer(1,Math.ceil(rate*.65),rate);
+   const samples=noise.getChannelData(0);
+   let seed=81271;
+   for(let i=0;i<samples.length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    samples[i]=seed/2147483648-1;
+   }
+   bank={noise,recent:new Map(),active:new Set()};
+   banks.set(ctx,bank);
+  }
+  const clock=ctx.currentTime;
+  if(clock-(bank.recent.get(kind)??-Infinity)<(kind==='tap'?.047:.11))return;
+  bank.recent.set(kind,clock);
+  const start=clock+.006;
+  function play(src,at,duration,level,attack,filter){
+   const gain=ctx.createGain(),param=gain.gain;
+   const t=start+at,peak=t+attack;
+   param.setValueAtTime(.00001,t);
+   if(param.linearRampToValueAtTime)param.linearRampToValueAtTime(level,peak);
+   else param.exponentialRampToValueAtTime(level,peak);
+   param.exponentialRampToValueAtTime(level*.002,t+duration);
+   if(filter){src.connect(filter);filter.connect(gain)}else src.connect(gain);
+   gain.connect(ctx.destination);
+   bank.active.add(src);
+   src.onended=()=>{
+    bank.active.delete(src);src.disconnect();filter?.disconnect();gain.disconnect();
+   };
+   if(filter)src.start(t,0,duration);
+   else{src.start(t);src.stop(t+duration+.001)}
+  }
+  function noise(at,duration,level,low,high,attack=.002){
+   const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
+   src.buffer=bank.noise;filter.type='bandpass';
+   const center=Math.sqrt(low*high);
+   filter.frequency.value=center;filter.Q.value=Math.max(.55,center/(high-low));
+   play(src,at,duration,level*.7,attack,filter);
+  }
+  function tone(at,duration,level,from,to=from,attack=.004,metal=0){
+   function partial(factor,gain,span){
+    const src=ctx.createOscillator(),freq=src.frequency;
+    src.type='sine';freq.setValueAtTime(from*factor,start+at);
+    if(from!==to)freq.exponentialRampToValueAtTime(to*factor,start+at+span*.43);
+    play(src,at,span,gain,Math.min(attack,span*.7));
+   }
+   partial(1,level,duration);
+   if(metal)partial(2.013,level*metal,duration*.42);
+  }
+  function key(at,v){
+   noise(at,.024,.085*v,1100,6900);
+   noise(at+.015,.035,.038*v,500,3700);
+   tone(at,.031,.026*v,1590,710,.001,.2);
+   tone(at+.009,.047,.03*v,415,238,.002);
+  }
+  function pulse(at,v){
+   // A second, higher partial keeps the impact audible on phone speakers.
+   tone(at,.17,.082*v,154,65,.005,.54);
+   tone(at+.012,.11,.027*v,284,141,.004);
+   noise(at,.077,.063*v,70,480,.006);
+  }
+  function bell(at,d,f,v){
+   tone(at,d,v,f,f,.009,.15);
+   tone(at+.019,d*.8,v*.24,f*1.502,f*1.5,.025);
+  }
   switch(kind){
-   case 'tap':if(t-lastTap<.045)return;lastTap=t;hiss(0,.034,.026,1700);note(690,350,0,.045,.02,'triangle');return;
-   case 'reveal':hiss(0,.19,.04,1100);for(let i=0;i<3;i++)note(990+i*150,450+i*90,.06+i*.05,.05,.024,'triangle');return;
-   case 'interrogate':note(92,62,0,.16,.07);note(92,62,.24,.14,.05);hiss(.09,.08,.04,2200);return;
-   case 'vote':note(110,72,0,.1,.07);note(88,55,.21,.17,.07);return;
-   case 'shift':hiss(0,.24,.045,1800);note(400,135,0,.2,.04,'triangle');note(380,780,.23,.19,.034);return;
-   case 'win-civil':[262,330,392,523].forEach((f,i)=>note(f,f,.09*i,.24,.055));return;
-   case 'win-spy':hiss(0,.34,.045,850);[246,185,123].forEach((f,i)=>note(f,f*.92,i*.12,.25,.06,'triangle'));return;
-   case 'end':[196,294,392].forEach((f,i)=>note(f,f,i*.14,.16,.048));return;
-   case 'time':[740,740,740].forEach((f,i)=>note(f,f,i*.14,.12,.046));return;
-   case 'brand':note(165,330,0,.22,.06);note(440,660,.19,.26,.04);return;
+   case 'tap':key(0,.68);break;
+   case 'reveal':
+    // Folder opening, then three short typewriter strokes.
+    noise(0,.19,.085,420,3100,.044);noise(.06,.14,.05,1900,6600,.02);
+    key(.112,.92);key(.19,.62);key(.248,.78);bell(.272,.205,659,.022);break;
+   case 'interrogate':
+    key(0,.95);noise(.025,.36,.038,700,3900,.045);
+    tone(.06,.38,.015,340,175,.016,.25);
+    pulse(.145,.77);pulse(.325,.52);key(.528,.56);break;
+   case 'vote':
+    noise(0,.27,.046,180,1850,.075);pulse(.06,.8);pulse(.225,.52);
+    tone(.26,.26,.026,330,294,.026);break;
+   case 'shift':
+    noise(0,.19,.087,670,5300,.018);noise(.199,.25,.063,1400,5300,.045);
+    tone(.01,.19,.032,704,218,.013,.32);key(.213,.91);
+    tone(.256,.26,.035,225,554,.043,.15);bell(.367,.253,831,.017);break;
+   case 'win-civil':
+    pulse(.03,.61);noise(.018,.39,.042,500,3400,.12);
+    bell(.052,.7,196,.036);bell(.19,.62,293.66,.044);
+    bell(.315,.6,493.88,.042);bell(.325,.53,587.33,.018);break;
+   case 'win-spy':
+    pulse(.01,.82);noise(.08,.38,.06,310,2500,.033);
+    tone(.035,.78,.045,201,146.83,.035,.32);tone(.135,.62,.034,311,293.66,.05);
+    noise(.29,.2,.04,600,3900,.045);tone(.31,.6,.038,246.94,220,.012,.32);break;
+   case 'end':
+    noise(.03,.19,.06,420,3100,.032);key(.037,.7);
+    bell(.052,.44,293.66,.036);bell(.228,.43,220,.03);break;
+   case 'time':
+    for(const t of [0,.148,.296]){noise(t,.037,.039,1100,5100);tone(t,.133,.035,739.99,740,.005,.27)}
+    break;
+   case 'intro':case 'brand':{
+    // OSW signature: a slow glassy rise, lock click, bright open fifth.
+    const k=kind==='intro'?1:.76;
+    noise(0,.62*k,.06,180,2500,.218*k);
+    tone(.01,.8*k,.047,124,146.83,.165*k,.33);
+    bell(.176*k,.64*k,293.66,.035);key(.342*k,.67);
+    bell(.36*k,.58*k,440,.044);bell(.459*k,.48*k,659.25,.022);
+    tone(.532*k,.36*k,.009,1318.51);tone(.532*k,.35*k,.006,1321.51);break;
+   }
+   case 'unmask':
+    // Public, outcome-neutral build and stamp before either team's sting.
+    noise(0,.54,.064,280,2400,.266);
+    tone(0,.45,.03,125,295,.231,.4);
+    key(.079,.65);key(.175,.55);key(.25,.58);
+    pulse(.352,1);noise(.358,.22,.102,180,3900);
+    tone(.371,.38,.041,302,147,.009,.28);break;
   }
  }
- return Object.freeze({levels,allowed,levelFor,monogram,decorate,sound});
+ return Object.freeze({levels,allowed,levelFor,monogram,decorate,sound,silence});
 })();
