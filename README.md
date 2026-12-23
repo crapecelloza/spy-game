@@ -1,4 +1,4 @@
-# Шпион 5.2.4
+# Шпион 5.2.6
 
 [Открыть игру](https://crapecelloza.github.io/spy-game/)
 

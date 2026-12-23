@@ -56,7 +56,7 @@ const Deck=(()=>{
   return random(close.length?close:candidates.length?candidates:pool.filter(e=>e.n!==entry.n));
  }
  function draw(groups,d,f,used,needDouble=false){
-  let options=groups.map(g=>({g,pool:filtered(g,d,f)})).filter(o=>o.pool.length>0&&(!needDouble||o.pool.length>1));
+  let options=groups.map(g=>({g,pool:filtered(g,d,f)})).filter(o=>o.pool.length>0&&(!needDouble||o.pool.some(e=>e.n!==o.pool[0].n)));
   if(!options.length)return null;
   let available=options.filter(o=>o.pool.some(e=>!used.has(e.n)));
   if(!available.length){
