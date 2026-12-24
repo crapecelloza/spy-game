@@ -483,7 +483,7 @@ function preferences(){
  ${button('close','Готово','primary full')}`);
 }
 function showStudio(){
- show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.2.14</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
+ show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.2.15</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
 }
 function help(){
  show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. У каждого игрока своя аватарка агента. Она не выдаёт роль. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>
@@ -550,8 +550,17 @@ function wordRows(){
  const list=Deck.filtered(g,'all','all').filter(e=>e.n.includes(q));
  const pages=Math.max(1,Math.ceil(list.length/limit));wordPage=Math.min(Math.max(0,wordPage),pages-1);
  const sub=list.slice(wordPage*limit,(wordPage+1)*limit);
- $('#word-list').innerHTML=`<div class="page-nav">${sym('prev','back','Назад',wordPage?'':'disabled')}<small>${format(list.length)} найдено · ${wordPage+1} / ${pages}</small>${sym('next','arrow','Вперёд',wordPage+1<pages?'':'disabled')}</div>
+ $('#word-list').innerHTML=`<div class="page-nav">${sym('prev','back','Предыдущая страница',wordPage?'':'disabled')}<small>${format(list.length)} найдено · ${wordPage+1} / ${pages}</small>${sym('next','arrow','Следующая страница',wordPage+1<pages?'':'disabled')}</div>
  <div class="word-scroll">${sub.map(({word})=>`<div class="item"><span><b>${safe(word)}</b><small>${safe(g.explain?.(word)||WordDescriptions.describe(word,g))}</small></span>${g.custom?sym('delete-word','trash','Удалить слово',`data-word="${safe(word)}"`):''}</div>`).join('')||'<p class="empty">Ничего не найдено</p>'}</div>`;
+}
+// Keep keyboard and assistive-technology focus on the newly rendered navigation.
+function moveWordPage(direction,keyboard){
+ wordPage+=direction;wordRows();
+ if(!keyboard)return;
+ const selector=action=>'#word-list [data-action="'+action+'"]:not(:disabled)';
+ const forward=direction>0;
+ const target=$(selector(forward?'next':'prev'))||$(selector(forward?'prev':'next'))||$('#word-search');
+ target?.focus({preventScroll:true});
 }
 function toggle(list,key){return list.includes(key)?list.filter(x=>x!==key):[...list,key]}
 document.addEventListener('click',e=>{
@@ -631,7 +640,7 @@ document.addEventListener('click',e=>{
   case 'view-group':if(g?.adult&&!db.groups.includes(id))adultWarning('view-adult',attr);else manage(id);break;
   case 'view-adult':manage(id);break;
   case 'new-group':newGroup();break;
-  case 'prev':case 'next':wordPage+=a==='next'?1:-1;wordRows();break;
+  case 'prev':case 'next':moveWordPage(a==='next'?1:-1,e.detail===0);break;
   case 'delete-word':
    if(!g?.custom)return;g.words=g.words.filter(w=>w!==b.dataset.word);if(g.descriptions)delete g.descriptions[normal(b.dataset.word)];Deck.invalidate(g);save();refresh();wordRows();break;
   case 'delete-group':if(g?.custom)showConfirm('Удалить категорию?',g.name+' и все её слова будут удалены.','confirm-delete','','Удалить');break;
