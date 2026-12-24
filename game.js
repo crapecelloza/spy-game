@@ -483,7 +483,7 @@ function preferences(){
  ${button('close','Готово','primary full')}`);
 }
 function showStudio(){
- show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.2.12</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
+ show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.2.13</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
 }
 function help(){
  show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. У каждого игрока своя аватарка агента. Она не выдаёт роль. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>
@@ -519,9 +519,11 @@ function adultWarning(a,attr=''){
 }
 function wordEntries(s){
  const m=new Map();
+ // Repeating a word without a definition must not erase a definition supplied in this batch.
+ const put=(word,description='')=>{const n=normal(word);m.set(n,{word,description:description||m.get(n)?.description||''});};
  for(const line of s.split(/\n+/)){
-  if(line.includes('|')){const [w,...rest]=line.split('|'),word=w.trim(),description=rest.join('|').trim().slice(0,600);if(word&&word.length<=160)m.set(normal(word),{word,description});}
-  else for(const word of line.split(/[,;]+/).map(x=>x.trim()).filter(x=>x&&x.length<=160))m.set(normal(word),{word,description:''});
+  if(line.includes('|')){const [w,...rest]=line.split('|'),word=w.trim(),description=rest.join('|').trim().slice(0,600);if(word&&word.length<=160)put(word,description);}
+  else for(const word of line.split(/[,;]+/).map(x=>x.trim()).filter(x=>x&&x.length<=160))put(word);
  }
  return [...m.values()];
 }
