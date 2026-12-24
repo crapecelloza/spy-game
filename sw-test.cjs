@@ -17,7 +17,7 @@ async function swTests(source, URLClass=URL){
   const RequestClass=class {constructor(url,options){this.url=url.href;this.cache=options.cache}};
   new Function('self','caches','fetch','URL','Request','setTimeout','clearTimeout',source)(self,caches,fetch,URLClass,RequestClass,fn=>{timers.set(++seq,fn);return seq},id=>timers.delete(id));
   function fire(name,req){let promise;handlers[name]({request:req,respondWith:p=>promise=p,waitUntil:p=>promise=p});return promise}
-  const asset={url:scope+'game.js?v=5213',method:'GET',mode:'cors'};
+  const asset={url:scope+'game.js?v=5214',method:'GET',mode:'cors'};
   const nav={url:scope,method:'GET',mode:'navigate'};
   return {hit,online,asset,nav,fire,deleted,requests,timers,mode:v=>mode=v,network:v=>network=v,cleanup:v=>cleanup=v,calls:()=>calls,claimed:()=>claimed,skipped:()=>skipped,releaseAdd:()=>releaseAdd?.()};
  }

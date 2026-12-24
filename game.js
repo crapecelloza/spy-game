@@ -483,7 +483,7 @@ function preferences(){
  ${button('close','Готово','primary full')}`);
 }
 function showStudio(){
- show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.2.13</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
+ show('Obsidian Software Works',`<section class="cine-studio">${SpyCinema.monogram}<h3>Obsidian Software Works</h3><p>Шпион 5.2.14</p><p>© 2026 Obsidian Software Works</p></section><div class="btns">${button('studio-replay','Повторить заставку','secondary')}${button('close','Закрыть','primary')}</div>`);
 }
 function help(){
  show('Как играть',`<ol class="guide"><li><b>Подготовьте компанию.</b> Впишите имена 3–30 игроков. У каждого игрока своя аватарка агента. Она не выдаёт роль. Выберите категории и число шпионов. Таймер можно выключить. По возможности игра назначает каждого шпионом не чаще двух раз за пять раундов.</li>
@@ -535,7 +535,7 @@ function newGroup(){
 function manage(id){
  const g=findGroup(id);if(!g)return;
  editId=id;wordPage=0;
- show(g.name,`<p>${format(g.words.length)} слов и фраз. ${safe(g.description||'')}</p>
+ show(g.name,`<p><span id="word-total" aria-live="polite">Слов и фраз: ${format(g.words.length)}.</span> ${safe(g.description||'')}</p>
  ${g.custom?`<form id="rename" class="inline"><input aria-label="Название" id="rename-name" maxlength="45" required value="${safe(g.name)}"><button class="secondary">Переименовать</button></form>
  <form id="add-words"><textarea aria-label="Новые слова" placeholder="Слово | пояснение" required id="new-words" rows="3"></textarea>${inputHint}<p class="hint">Чтобы обновить пояснение, добавьте слово повторно.</p><button class="primary full">Добавить</button></form>`:''}
  <label class="search">${icon('search')}<input id="word-search" placeholder="Найти слово" aria-label="Найти слово" autocomplete="off"></label>
@@ -544,6 +544,8 @@ function manage(id){
 }
 function wordRows(){
  const g=findGroup(editId);if(!g)return;
+ const total=$('#word-total'),label='Слов и фраз: '+format(g.words.length)+'.';
+ if(total.textContent!==label)total.textContent=label;
  const q=normal($('#word-search').value),limit=40;
  const list=Deck.filtered(g,'all','all').filter(e=>e.n.includes(q));
  const pages=Math.max(1,Math.ceil(list.length/limit));wordPage=Math.min(Math.max(0,wordPage),pages-1);
